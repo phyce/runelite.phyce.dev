@@ -4,38 +4,46 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Symfony\Component\HttpFoundation\Response;
 
 class HandleGetParams
 {
-    public function handle(Request $request, Closure $next): Response
-    {
-        $cookieValue = $request->cookie('getParams');
-        $cookieParams = [];
+	public const PERSISTED_PARAMS = ['period', 'range'];
 
-        if ($cookieValue) {
-            $decoded = json_decode($cookieValue, true);
-            if (is_array($decoded)) {
-                $cookieParams = $decoded;
-            }
-        }
+	public function handle(Request $request, Closure $next): Response
+	{
+		$cookieValue = $request->cookie('getParams');
+		$cookieParams = [];
 
-        $queryParams = $request->query->all();
+		if ($cookieValue) {
+			$decoded = json_decode($cookieValue, true);
+			if (is_array($decoded)) {
+				$cookieParams = $this->persistedParams($decoded);
+			}
+		}
 
-        // URL params take precedence over cookie params
-        $merged = array_merge($cookieParams, $queryParams);
+		$queryParams = $request->query->all();
 
-        // Merge back into request so controllers receive them
-        $request->query->replace($merged);
-        $request->merge($merged);
+		// URL params take precedence over cookie params
+		$merged = array_merge($cookieParams, $queryParams);
 
-        $response = $next($request);
+		// Merge back into request so controllers receive them
+		$request->query->replace($merged);
+		$request->merge($merged);
 
-        // Update cookie with merged params
-        $response->headers->setCookie(
-            cookie('getParams', json_encode($merged), 60 * 24 * 30, '/')
-        );
+		$response = $next($request);
 
-        return $response;
-    }
+		// Update cookie with merged params
+		$response->headers->setCookie(
+			cookie('getParams', json_encode($this->persistedParams($merged)), 60 * 24 * 30, '/')
+		);
+
+		return $response;
+	}
+
+	private function persistedParams(array $params): array
+	{
+		return array_filter(Arr::only($params, self::PERSISTED_PARAMS), is_string(...));
+	}
 }

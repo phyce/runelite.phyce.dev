@@ -13,8 +13,8 @@ use Throwable;
  */
 class RuneliteApiUnavailableException extends ServiceUnavailableHttpException
 {
-    public function __construct(public readonly string $endpoint, string $reason, ?Throwable $previous = null)
-    {
-        parent::__construct(60, "RuneLite API /{$endpoint} unavailable: {$reason}", $previous);
-    }
+	public function __construct(public readonly string $endpoint, string $reason, ?Throwable $previous = null)
+	{
+		parent::__construct(60, "RuneLite API /{$endpoint} unavailable: {$reason}", $previous);
+	}
 }

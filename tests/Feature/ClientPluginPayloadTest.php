@@ -11,65 +11,79 @@ use Tests\TestCase;
  */
 class ClientPluginPayloadTest extends TestCase
 {
-    public function test_it_drops_fields_the_client_never_reads(): void
-    {
-        $this->fakeRuneliteApi();
+	public function test_it_drops_fields_the_client_never_reads(): void
+	{
+		$this->fakeRuneliteApi();
 
-        $plugins = $this->sharedPlugins();
+		$plugins = $this->tablePlugins();
 
-        $this->assertCount(1, $plugins);
+		$this->assertCount(1, $plugins);
 
-        foreach (['git_repo', 'support', 'created_on'] as $dropped) {
-            $this->assertArrayNotHasKey($dropped, $plugins[0]);
-        }
-    }
+		foreach (['git_repo', 'support', 'created_on'] as $dropped) {
+			$this->assertArrayNotHasKey($dropped, $plugins[0]);
+		}
+	}
 
-    public function test_it_keeps_every_field_the_table_and_search_read(): void
-    {
-        $this->fakeRuneliteApi();
+	public function test_it_keeps_every_field_the_table_and_search_read(): void
+	{
+		$this->fakeRuneliteApi();
 
-        $plugins = $this->sharedPlugins();
+		$plugins = $this->tablePlugins();
 
-        foreach ([
-            'id', 'name', 'display', 'author', 'description', 'tags',
-            'warning', 'updated_on', 'all_time_high', 'current_installs',
-        ] as $kept) {
-            $this->assertArrayHasKey($kept, $plugins[0]);
-        }
-    }
+		foreach ([
+			'id', 'name', 'display', 'author', 'description', 'tags',
+			'warning', 'updated_on', 'all_time_high', 'current_installs',
+		] as $kept) {
+			$this->assertArrayHasKey($kept, $plugins[0]);
+		}
+	}
 
-    /** @return array<int, array<string, mixed>> */
-    private function sharedPlugins(): array
-    {
-        $response = $this->get(route('home'));
+	public function test_it_sends_exactly_the_client_fields(): void
+	{
+		$this->fakeRuneliteApi();
 
-        $response->assertOk();
+		$fields = array_keys($this->tablePlugins()[0]);
 
-        return $response->viewData('page')['props']['plugins'];
-    }
+		sort($fields);
 
-    private function fakeRuneliteApi(): void
-    {
-        $plugin = [
-            'id' => 1,
-            'name' => 'example-plugin',
-            'git_repo' => 'https://github.com/example/example-plugin.git',
-            'display' => 'Example Plugin',
-            'author' => 'Example Author',
-            'support' => 'https://discord.gg/example',
-            'description' => 'An example plugin.',
-            'tags' => 'example,test',
-            'warning' => '',
-            'created_on' => '2024-01-01T00:00:00.000Z',
-            'updated_on' => '2024-06-01T00:00:00.000Z',
-            'all_time_high' => 200,
-            'current_installs' => 100,
-        ];
+		$this->assertSame([
+			'all_time_high', 'author', 'current_installs', 'description', 'display',
+			'id', 'name', 'tags', 'updated_on', 'warning',
+		], $fields);
+	}
 
-        Http::fake([
-            '*/plugins' => Http::response(['success' => true, 'data' => [$plugin]]),
-            '*/developers' => Http::response(['success' => true, 'data' => ['developers' => []]]),
-            '*' => Http::response(['success' => true, 'data' => []]),
-        ]);
-    }
+	/** @return array<int, array<string, mixed>> */
+	private function tablePlugins(): array
+	{
+		$response = $this->get(route('plugins.index'));
+
+		$response->assertOk();
+
+		return $response->viewData('page')['props']['plugins'];
+	}
+
+	private function fakeRuneliteApi(): void
+	{
+		$plugin = [
+			'id' => 1,
+			'name' => 'example-plugin',
+			'git_repo' => 'https://github.com/example/example-plugin.git',
+			'display' => 'Example Plugin',
+			'author' => 'Example Author',
+			'support' => 'https://discord.gg/example',
+			'description' => 'An example plugin.',
+			'tags' => 'example,test',
+			'warning' => '',
+			'created_on' => '2024-01-01T00:00:00.000Z',
+			'updated_on' => '2024-06-01T00:00:00.000Z',
+			'all_time_high' => 200,
+			'current_installs' => 100,
+		];
+
+		Http::fake([
+			'*/plugins' => Http::response(['success' => true, 'data' => [$plugin]]),
+			'*/developers' => Http::response(['success' => true, 'data' => ['developers' => []]]),
+			'*' => Http::response(['success' => true, 'data' => []]),
+		]);
+	}
 }

@@ -264,3 +264,13 @@ Wayfinder generates TypeScript functions for Laravel routes. Import from `@/acti
 - Use `<style scoped>` blocks with `@apply` to apply Tailwind utility classes to BEM class names.
 - Every `<style scoped>` block that uses `@apply` MUST begin with `@reference "tailwindcss";` — without it, Tailwind v4 cannot resolve utility classes in component styles.
 - For custom CSS utilities defined in `app.css` (e.g. `scrollbar-custom`, `scrollbar-none`), you cannot use `@apply` — inline the raw CSS properties directly into the BEM class instead.
+
+## Indentation
+
+- Indent with tabs in every file except YAML. Never spaces.
+- Pint cannot write tabs; `pint.json` switches off its indentation rules so it never turns tabs back into spaces.
+
+## Naming
+
+- Every name is whole English words: `inputElement`, not `inputEl`; `event`, not `e`; `index`, not `i`.
+- Only well-known acronyms (ID, URL, API, HTML, CSS, JSON, HTTP, SVG, SEO, SSR) and names fixed by frameworks, libraries or the API's data stay short.

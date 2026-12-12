@@ -5,24 +5,24 @@ import laravel from 'laravel-vite-plugin';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-    plugins: [
-        laravel({
-            input: ['resources/js/app.ts'],
-            ssr: 'resources/js/ssr.ts',
-            refresh: true,
-        }),
-        tailwindcss(),
-        vue({
-            template: {
-                transformAssetUrls: {
-                    base: null,
-                    includeAbsolute: false,
-                },
-            },
-        }),
-        wayfinder({
-            formVariants: true,
-            command: 'php artisan route:clear > /dev/null 2>&1; php artisan wayfinder:generate',
-        }),
-    ],
+	plugins: [
+		laravel({
+			input: ['resources/js/app.ts'],
+			ssr: 'resources/js/ssr.ts',
+			refresh: true,
+		}),
+		tailwindcss(),
+		vue({
+			template: {
+				transformAssetUrls: {
+					base: null,
+					includeAbsolute: false,
+				},
+			},
+		}),
+		wayfinder({
+			formVariants: true,
+			command: 'php artisan route:clear > /dev/null 2>&1; php artisan wayfinder:generate',
+		}),
+	],
 });

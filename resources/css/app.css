@@ -4,103 +4,111 @@
 @source '../../storage/framework/views/*.php';
 
 @theme inline {
-    --font-sans:
-        Poppins, ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-        'Noto Color Emoji';
+	--font-sans:
+		Poppins, ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+		'Noto Color Emoji';
 
-    --color-orange-primary: #ff6c21;
-    --color-orange-dark: #c54704;
+	--color-orange-primary: #ff6c21;
+	--color-orange-dark: #c54704;
 }
 
 @font-face {
-    font-family: 'Poppins';
-    font-style: normal;
-    font-weight: 400;
-    font-display: swap;
-    src: url('/fonts/poppins-400.woff2') format('woff2');
+	font-family: 'Poppins';
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url('/fonts/poppins-400.woff2') format('woff2');
 }
 
 @font-face {
-    font-family: 'Poppins';
-    font-style: normal;
-    font-weight: 500;
-    font-display: swap;
-    src: url('/fonts/poppins-500.woff2') format('woff2');
+	font-family: 'Poppins';
+	font-style: normal;
+	font-weight: 500;
+	font-display: swap;
+	src: url('/fonts/poppins-500.woff2') format('woff2');
 }
 
 @font-face {
-    font-family: 'Poppins';
-    font-style: normal;
-    font-weight: 700;
-    font-display: swap;
-    src: url('/fonts/poppins-700.woff2') format('woff2');
+	font-family: 'Poppins';
+	font-style: normal;
+	font-weight: 700;
+	font-display: swap;
+	src: url('/fonts/poppins-700.woff2') format('woff2');
 }
 
 :root {
-    color-scheme: dark;
+	color-scheme: dark;
+	--page-column-width: 70rem;
+	--icon-installs: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E");
+}
+
+@property --app-header-height {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 0px;
+}
+
+@property --app-tab-bar-height {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 0px;
+}
+
+@media (width < 40rem) {
+	:root {
+		--app-header-height: 3.5rem;
+		--app-tab-bar-height: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+		scroll-padding-top: var(--app-header-height);
+		scroll-padding-bottom: var(--app-tab-bar-height);
+	}
+
+	:root:has(.app-header:focus-within) {
+		scroll-padding-top: 0;
+	}
 }
 
 body {
-    background-color: #404040;
-    color-scheme: dark;
-    scrollbar-width: thin;
-    scrollbar-color: #c2410c #33363a;
+	background-color: #404040;
+	color-scheme: dark;
+	scrollbar-width: thin;
+	scrollbar-color: #c2410c #33363a;
 }
 
 body::-webkit-scrollbar {
-    width: 8px;
+	width: 8px;
 }
 
 body::-webkit-scrollbar-track {
-    background: #33363a;
+	background: #33363a;
 }
 
 body::-webkit-scrollbar-thumb {
-    background-color: #c2410c;
-    border-radius: 4px;
+	background-color: #c2410c;
+	border-radius: 4px;
 }
 
 .scrollbar-custom {
-    scrollbar-width: thin;
-    scrollbar-color: #c2410c #33363a;
+	scrollbar-width: thin;
+	scrollbar-color: #c2410c #33363a;
 }
 
 .scrollbar-custom::-webkit-scrollbar {
-    width: 8px;
+	width: 8px;
 }
 
 .scrollbar-custom::-webkit-scrollbar-track {
-    background: #33363a;
+	background: #33363a;
 }
 
 .scrollbar-custom::-webkit-scrollbar-thumb {
-    background-color: #c2410c;
-    border-radius: 4px;
+	background-color: #c2410c;
+	border-radius: 4px;
 }
 
 .scrollbar-none {
-    scrollbar-width: none;
+	scrollbar-width: none;
 }
 
 .scrollbar-none::-webkit-scrollbar {
-    display: none;
-}
-
-.github-corner:hover .octo-arm {
-    animation: octocat-wave 560ms ease-in-out;
-}
-
-@keyframes octocat-wave {
-    0%,
-    100% {
-        transform: rotate(0);
-    }
-    20%,
-    60% {
-        transform: rotate(-25deg);
-    }
-    40%,
-    80% {
-        transform: rotate(10deg);
-    }
+	display: none;
 }

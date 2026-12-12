@@ -3,333 +3,401 @@
 namespace App\Services;
 
 use App\Exceptions\RuneliteApiUnavailableException;
+use App\Http\Middleware\EdgeCache;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class RuneliteApiService
 {
-    private string $baseUrl;
+	private string $baseUrl;
 
-    /** @var array{0: array<string, array<mixed>>, 1: array<string, array<mixed>>}|null */
-    private ?array $developerLookups = null;
+	/** @var array{0: array<string, array<mixed>>, 1: array<string, array<mixed>>}|null */
+	private ?array $developerLookups = null;
 
-    /**
-     * Fields the browser actually reads off the shared plugin list: the homepage
-     * table and the header search. This list is embedded in every Inertia
-     * response, so anything the client never touches is dead weight on the wire.
-     *
-     * @var list<string>
-     */
-    private const CLIENT_PLUGIN_FIELDS = [
-        'id',
-        'name',
-        'display',
-        'author',
-        'description',
-        'tags',
-        'warning',
-        'updated_on',
-        'all_time_high',
-        'current_installs',
-    ];
+	/**
+	 * Fields the browser actually reads off the shared plugin list: the homepage
+	 * table and the header search. This list is embedded in every Inertia
+	 * response, so anything the client never touches is dead weight on the wire.
+	 *
+	 * @var list<string>
+	 */
+	private const CLIENT_PLUGIN_FIELDS = [
+		'id',
+		'name',
+		'display',
+		'author',
+		'description',
+		'tags',
+		'warning',
+		'updated_on',
+		'all_time_high',
+		'current_installs',
+	];
 
-    public function __construct()
-    {
-        $this->baseUrl = rtrim(config('services.runelite_api.url'), '/');
-    }
+	public function __construct()
+	{
+		$this->baseUrl = rtrim(config('services.runelite_api.url'), '/');
+	}
 
-    /** @return array<mixed> */
-    public function getPlugins(array $params = []): array
-    {
-        return $this->cached('plugins', $params, 60, function () use ($params) {
-            return $this->fetch('plugins', $params) ?? [];
-        });
-    }
+	/** @return array<mixed> */
+	public function getPlugins(array $parameters = []): array
+	{
+		return $this->cached('plugins', $parameters, 60, function () use ($parameters) {
+			return $this->fetch('plugins', $parameters) ?? [];
+		});
+	}
 
-    /**
-     * The plugin list as it is handed to the client, stripped to the fields the
-     * frontend reads. `git_repo`, `support` and `created_on` are only ever read
-     * off the single-plugin and ranking-entry props, never off this list.
-     *
-     * @return array<mixed>
-     */
-    public function getClientPlugins(array $params = []): array
-    {
-        $keep = array_flip(self::CLIENT_PLUGIN_FIELDS);
+	/**
+	 * The plugin list as it is handed to the client, stripped to the fields the
+	 * frontend reads. `git_repo`, `support` and `created_on` are only ever read
+	 * off the single-plugin and ranking-entry props, never off this list.
+	 *
+	 * @return array<mixed>
+	 */
+	public function getClientPlugins(array $parameters = []): array
+	{
+		$keep = array_flip(self::CLIENT_PLUGIN_FIELDS);
 
-        return array_map(
-            fn (array $plugin): array => array_intersect_key($plugin, $keep),
-            $this->getPlugins($params),
-        );
-    }
+		return array_map(
+			fn (array $plugin): array => array_intersect_key($plugin, $keep),
+			$this->getPlugins($parameters),
+		);
+	}
 
-    /** @return array<mixed>|null */
-    public function getPlugin(string $name, array $params = []): ?array
-    {
-        return $this->cached("plugin/{$name}", $params, 60, function () use ($name, $params) {
-            return $this->fetch("plugin/{$name}", $params);
-        });
-    }
+	public function getHome(): array
+	{
+		return $this->cached('home', [], 300, function () {
+			return $this->fetch('home', []) ?? throw $this->unavailable('home', 'no homepage data');
+		});
+	}
 
-    /** @return array<mixed> */
-    public function getPluginHistory(string $name, array $params = []): array
-    {
-        return $this->cached("plugin/{$name}/history", $params, 30, function () use ($name, $params) {
-            return $this->fetch("plugin/{$name}/history", $params) ?? [];
-        });
-    }
+	public function getRemovedPlugins(): array
+	{
+		return $this->cached('plugins/removed', [], 3600, function () {
+			return $this->fetch('plugins/removed', []) ?? [];
+		});
+	}
 
-    /** @return array<mixed> */
-    public function getTopHundred(): array
-    {
-        return $this->cached('plugins/top', [], 300, function () {
-            return $this->fetch('plugins/top', []) ?? [];
-        });
-    }
+	public function getHubHistory(): array
+	{
+		return $this->cached('hub/history', [], 300, function () {
+			return $this->fetch('hub/history', []) ?? throw $this->unavailable('hub/history', 'no history index');
+		});
+	}
 
-    /** @return array<mixed> */
-    public function getTopAbsolute(string $period): array
-    {
-        return $this->cached('plugins/top/absolute', ['period' => $period], 300, function () use ($period) {
-            return $this->fetch('plugins/top/absolute', ['period' => $period]) ?? [];
-        });
-    }
+	public function getHubStats(): array
+	{
+		return $this->cached('hub/stats', [], 300, function () {
+			return $this->fetch('hub/stats', []) ?? throw $this->unavailable('hub/stats', 'no hub stats');
+		});
+	}
 
-    /** @return array<mixed> */
-    public function getTopRelative(string $period): array
-    {
-        return $this->cached('plugins/top/relative', ['period' => $period], 300, function () use ($period) {
-            return $this->fetch('plugins/top/relative', ['period' => $period]) ?? [];
-        });
-    }
+	public function getEndpoints(): array
+	{
+		return $this->cached('endpoints', [], 300, function () {
+			$endpoints = $this->fetch('endpoints', []);
 
-    /** @return array<mixed> */
-    public function getGreatest(): array
-    {
-        return $this->cached('plugins/greatest', [], 86400, function () {
-            return $this->fetch('plugins/greatest', []) ?? [];
-        });
-    }
+			if (! is_array($endpoints['groups'] ?? null) || $endpoints['groups'] === []) {
+				throw $this->unavailable('endpoints', 'no endpoint list');
+			}
 
-    /** @return array<mixed>|null */
-    public function getRandomPlugin(): ?array
-    {
-        return $this->fetch('plugins/random', []);
-    }
+			return $endpoints;
+		});
+	}
 
-    public function getDevelopers(): array
-    {
-        return $this->cached('developers', [], 3600, function () {
-            return $this->fetch('developers', []) ?? [];
-        });
-    }
+	public function getHubHistoryMonth(string $month): ?array
+	{
+		return $this->cached("hub/history/{$month}", [], 300, function () use ($month) {
+			return $this->fetch('hub/history/'.rawurlencode($month), []);
+		});
+	}
 
-    public function getDeveloper(string $slug): ?array
-    {
-        return $this->cached("developers/{$slug}", [], 3600, function () use ($slug) {
-            return $this->fetch('developers/'.rawurlencode($slug), []);
-        });
-    }
+	/** @return array<mixed>|null */
+	public function getPlugin(string $name, array $parameters = []): ?array
+	{
+		return $this->cached("plugin/{$name}", $parameters, 60, function () use ($name, $parameters) {
+			return $this->fetch('plugin/'.rawurlencode($name), $parameters);
+		});
+	}
 
-    public function getDeveloperTop(): array
-    {
-        return $this->cached('developers/top', [], 3600, function () {
-            return $this->fetch('developers/top', []) ?? [];
-        });
-    }
+	/** @return array<mixed> */
+	public function getPluginHistory(string $name, array $parameters = []): array
+	{
+		return $this->cached("plugin/{$name}/history", $parameters, 30, function () use ($name, $parameters) {
+			return $this->fetch('plugin/'.rawurlencode($name).'/history', $parameters) ?? [];
+		});
+	}
 
-    public function getDevelopersPopular(string $period): array
-    {
-        return $this->cached('developers/top/popular', ['period' => $period], 3600, function () use ($period) {
-            return $this->fetch('developers/top/popular', ['period' => $period]) ?? [];
-        });
-    }
+	public function getPluginDaily(string $name): ?array
+	{
+		return $this->cached("plugin/{$name}/daily", [], 60, function () use ($name) {
+			return $this->fetch('plugin/'.rawurlencode($name).'/daily', []);
+		});
+	}
 
-    public function getDevelopersGrowing(string $period): array
-    {
-        return $this->cached('developers/top/growing', ['period' => $period], 3600, function () use ($period) {
-            return $this->fetch('developers/top/growing', ['period' => $period]) ?? [];
-        });
-    }
+	/** @return array<mixed> */
+	public function getTopHundred(): array
+	{
+		return $this->cached('plugins/top', [], 300, function () {
+			return $this->fetch('plugins/top', []) ?? [];
+		});
+	}
 
-    public function getTags(): array
-    {
-        return $this->cached('tags', [], 3600, function () {
-            return $this->fetch('tags', []) ?? [];
-        });
-    }
+	/** @return array<mixed> */
+	public function getTopAbsolute(string $period): array
+	{
+		return $this->cached('plugins/top/absolute', ['period' => $period], 300, function () use ($period) {
+			return $this->fetch('plugins/top/absolute', ['period' => $period]) ?? [];
+		});
+	}
 
-    public function getTag(string $slug): ?array
-    {
-        return $this->cached("tags/{$slug}", [], 3600, function () use ($slug) {
-            return $this->fetch('tags/'.rawurlencode($slug), []);
-        });
-    }
+	/** @return array<mixed> */
+	public function getTopRelative(string $period): array
+	{
+		return $this->cached('plugins/top/relative', ['period' => $period], 300, function () use ($period) {
+			return $this->fetch('plugins/top/relative', ['period' => $period]) ?? [];
+		});
+	}
 
-    public function getTagsTop(): array
-    {
-        return $this->cached('tags/top', [], 3600, function () {
-            return $this->fetch('tags/top', []) ?? [];
-        });
-    }
+	/** @return array<mixed>|null */
+	public function getRandomPlugin(): ?array
+	{
+		return $this->fetch('plugins/random', []);
+	}
 
-    public function getTagsPopular(string $period): array
-    {
-        return $this->cached('tags/top/popular', ['period' => $period], 3600, function () use ($period) {
-            return $this->fetch('tags/top/popular', ['period' => $period]) ?? [];
-        });
-    }
+	public function getDevelopers(): array
+	{
+		return $this->cached('developers', [], 3600, function () {
+			return $this->fetch('developers', []) ?? [];
+		});
+	}
 
-    public function getTagsGrowing(string $period): array
-    {
-        return $this->cached('tags/top/growing', ['period' => $period], 3600, function () use ($period) {
-            return $this->fetch('tags/top/growing', ['period' => $period]) ?? [];
-        });
-    }
+	public function getDeveloper(string $slug): ?array
+	{
+		return $this->cached("developers/{$slug}", [], 3600, function () use ($slug) {
+			return $this->fetch('developers/'.rawurlencode($slug), []);
+		});
+	}
 
-    public function getPluginDevelopers(string $author): array
-    {
-        $author = trim($author);
+	public function getDeveloperTop(): array
+	{
+		return $this->cached('developers/top', [], 3600, function () {
+			return $this->fetch('developers/top', []) ?? [];
+		});
+	}
 
-        if ($author === '') {
-            return [];
-        }
+	public function getDevelopersPopular(string $period): array
+	{
+		return $this->cached('developers/top/popular', ['period' => $period], 3600, function () use ($period) {
+			return $this->fetch('developers/top/popular', ['period' => $period]) ?? [];
+		});
+	}
 
-        $names = $this->matchDeveloper($author) !== null ? [$author] : $this->splitAuthors($author);
+	public function getDevelopersGrowing(string $period): array
+	{
+		return $this->cached('developers/top/growing', ['period' => $period], 3600, function () use ($period) {
+			return $this->fetch('developers/top/growing', ['period' => $period]) ?? [];
+		});
+	}
 
-        return array_values(array_map(fn (string $name): array => $this->matchDeveloper($name) ?? [
-            'slug' => null,
-            'name' => $name,
-            'plugin_count' => null,
-            'total_installs' => null,
-            'contributing_since' => null,
-        ], $names));
-    }
+	public function getTags(): array
+	{
+		return $this->cached('tags', [], 3600, function () {
+			return $this->fetch('tags', []) ?? [];
+		});
+	}
 
-    public function getRelatedPlugins(string $name, int $limit = 12): array
-    {
-        try {
-            return $this->cached("plugin/{$name}/related", ['limit' => $limit], 3600, function () use ($name, $limit) {
-                return $this->fetch("plugin/{$name}/related", ['limit' => $limit]) ?? [];
-            });
-        } catch (RuneliteApiUnavailableException) {
-            return [];
-        }
-    }
+	public function getTag(string $slug): ?array
+	{
+		return $this->cached("tags/{$slug}", [], 3600, function () use ($slug) {
+			return $this->fetch('tags/'.rawurlencode($slug), []);
+		});
+	}
 
-    private function matchDeveloper(string $name): ?array
-    {
-        [$exact, $loose] = $this->developerLookups();
+	public function getTagsTop(): array
+	{
+		return $this->cached('tags/top', [], 3600, function () {
+			return $this->fetch('tags/top', []) ?? [];
+		});
+	}
 
-        return $exact[mb_strtolower($name)] ?? $loose[$this->looseKey($name)] ?? null;
-    }
+	public function getTagsPopular(string $period): array
+	{
+		return $this->cached('tags/top/popular', ['period' => $period], 3600, function () use ($period) {
+			return $this->fetch('tags/top/popular', ['period' => $period]) ?? [];
+		});
+	}
 
-    private function developerLookups(): array
-    {
-        if ($this->developerLookups !== null) {
-            return $this->developerLookups;
-        }
+	public function getTagsGrowing(string $period): array
+	{
+		return $this->cached('tags/top/growing', ['period' => $period], 3600, function () use ($period) {
+			return $this->fetch('tags/top/growing', ['period' => $period]) ?? [];
+		});
+	}
 
-        try {
-            $developers = $this->getDevelopers()['developers'] ?? [];
-        } catch (RuneliteApiUnavailableException) {
-            $developers = [];
-        }
+	public function getPluginDevelopers(string $author): array
+	{
+		$author = trim($author);
 
-        $exact = [];
-        $loose = [];
+		if ($author === '') {
+			return [];
+		}
 
-        foreach ($developers as $developer) {
-            $entry = [
-                'slug' => $developer['slug'],
-                'name' => $developer['name'],
-                'plugin_count' => $developer['plugin_count'],
-                'total_installs' => $developer['total_installs'],
-                'contributing_since' => $developer['contributing_since'],
-            ];
+		$names = $this->matchDeveloper($author) !== null ? [$author] : $this->splitAuthors($author);
 
-            $exact[mb_strtolower($developer['name'])] ??= $entry;
+		return array_values(array_map(fn (string $name): array => $this->matchDeveloper($name) ?? [
+			'slug' => null,
+			'name' => $name,
+			'plugin_count' => null,
+			'total_installs' => null,
+			'contributing_since' => null,
+		], $names));
+	}
 
-            $key = $this->looseKey($developer['name']);
+	public function getRelatedPlugins(string $name, int $limit = 12): array
+	{
+		try {
+			return $this->cached("plugin/{$name}/related", ['limit' => $limit], 3600, function () use ($name, $limit) {
+				return $this->fetch('plugin/'.rawurlencode($name).'/related', ['limit' => $limit]) ?? [];
+			});
+		} catch (RuneliteApiUnavailableException) {
+			return [];
+		}
+	}
 
-            if ($key !== '') {
-                $loose[$key] ??= $entry;
-            }
-        }
+	private function matchDeveloper(string $name): ?array
+	{
+		[$exact, $loose] = $this->developerLookups();
 
-        return $this->developerLookups = [$exact, $loose];
-    }
+		return $exact[mb_strtolower($name)] ?? $loose[$this->looseKey($name)] ?? null;
+	}
 
-    private function looseKey(string $name): string
-    {
-        return preg_replace('/[^a-z0-9]/', '', mb_strtolower($name)) ?? '';
-    }
+	private function developerLookups(): array
+	{
+		if ($this->developerLookups !== null) {
+			return $this->developerLookups;
+		}
 
-    private function splitAuthors(string $author): array
-    {
-        $expanded = preg_replace_callback(
-            '#https?://\S+#i',
-            fn (array $match): string => basename(rtrim($match[0], '/')),
-            $author,
-        ) ?? $author;
+		try {
+			$developers = $this->getDevelopers()['developers'] ?? [];
+		} catch (RuneliteApiUnavailableException) {
+			$developers = [];
+		}
 
-        $separated = preg_replace('/\band\b/i', ',', $expanded) ?? $expanded;
-        $parts = preg_split('#[,&|/]| \+ #', $separated) ?: [];
-        $parts = array_map(fn (string $part): string => trim($part, " \t-_()[]."), $parts);
+		$exact = [];
+		$loose = [];
 
-        return array_values(array_filter($parts, fn (string $part): bool => $part !== ''));
-    }
+		foreach ($developers as $developer) {
+			$entry = [
+				'slug' => $developer['slug'],
+				'name' => $developer['name'],
+				'plugin_count' => $developer['plugin_count'],
+				'total_installs' => $developer['total_installs'],
+				'contributing_since' => $developer['contributing_since'],
+			];
 
-    /**
-     * The `data` of a successful API response, or null when the API says the
-     * thing does not exist (404).
-     *
-     * @return array<mixed>|null
-     *
-     * @throws RuneliteApiUnavailableException when the API is unreachable or answers with any other error
-     */
-    private function fetch(string $endpoint, array $params): ?array
-    {
-        try {
-            $response = Http::get("{$this->baseUrl}/{$endpoint}", $params);
-        } catch (ConnectionException $exception) {
-            throw $this->unavailable($endpoint, $exception->getMessage(), $exception);
-        }
+			$exact[mb_strtolower($developer['name'])] ??= $entry;
 
-        if ($response->notFound()) {
-            return null;
-        }
+			$key = $this->looseKey($developer['name']);
 
-        if (! $response->successful()) {
-            throw $this->unavailable($endpoint, "HTTP {$response->status()}");
-        }
+			if ($key !== '') {
+				$loose[$key] ??= $entry;
+			}
+		}
 
-        $json = $response->json();
+		return $this->developerLookups = [$exact, $loose];
+	}
 
-        if (! ($json['success'] ?? false)) {
-            return null;
-        }
+	private function looseKey(string $name): string
+	{
+		return preg_replace('/[^a-z0-9]/', '', mb_strtolower($name)) ?? '';
+	}
 
-        return $json['data'] ?? null;
-    }
+	private function splitAuthors(string $author): array
+	{
+		$expanded = preg_replace_callback(
+			'#https?://\S+#i',
+			fn (array $match): string => basename(rtrim($match[0], '/')),
+			$author,
+		) ?? $author;
 
-    private function unavailable(string $endpoint, string $reason, ?ConnectionException $previous = null): RuneliteApiUnavailableException
-    {
-        Log::warning("RuneLite API /{$endpoint} unavailable: {$reason}");
+		$separated = preg_replace('/\band\b/i', ',', $expanded) ?? $expanded;
+		$parts = preg_split('#[,&|/]| \+ #', $separated) ?: [];
+		$parts = array_map(fn (string $part): string => $this->creditedName(trim($part, " \t-_()[].")), $parts);
 
-        return new RuneliteApiUnavailableException($endpoint, $reason, $previous);
-    }
+		return array_values(array_filter($parts, fn (string $part): bool => $part !== ''));
+	}
 
-    /**
-     * @param  callable(): mixed  $callback
-     */
-    private function cached(string $endpoint, array $params, int $ttl, callable $callback): mixed
-    {
-        ksort($params);
-        $key = 'runelite:'.md5($endpoint.':'.serialize($params));
+	private function creditedName(string $part): string
+	{
+		$position = mb_strripos($part, ' by ');
 
-        return Cache::remember($key, $ttl, $callback);
-    }
+		if ($position === false || $position === 0) {
+			return $part;
+		}
+
+		$credited = trim(mb_substr($part, $position + mb_strlen(' by ')), " \t-_()[].");
+
+		return preg_match('/[\p{L}\p{Nd}]/u', $credited) === 1 ? $credited : $part;
+	}
+
+	/**
+	 * The `data` of a successful API response, or null when the API says the
+	 * thing does not exist (404).
+	 *
+	 * @return array<mixed>|null
+	 *
+	 * @throws RuneliteApiUnavailableException when the API is unreachable or answers with any other error
+	 */
+	private function fetch(string $endpoint, array $parameters): ?array
+	{
+		try {
+			$response = Http::get("{$this->baseUrl}/{$endpoint}", $parameters);
+		} catch (ConnectionException $exception) {
+			throw $this->unavailable($endpoint, $exception->getMessage(), $exception);
+		}
+
+		return $this->data($endpoint, $response);
+	}
+
+	private function data(string $endpoint, Response $response): ?array
+	{
+		if ($response->notFound()) {
+			return null;
+		}
+
+		if (! $response->successful()) {
+			throw $this->unavailable($endpoint, "HTTP {$response->status()}");
+		}
+
+		$json = $response->json();
+
+		if (! ($json['success'] ?? false)) {
+			return null;
+		}
+
+		return $json['data'] ?? null;
+	}
+
+	private function unavailable(string $endpoint, string $reason, ?ConnectionException $previous = null): RuneliteApiUnavailableException
+	{
+		Log::warning("RuneLite API /{$endpoint} unavailable: {$reason}");
+		request()->attributes->set(EdgeCache::API_UNAVAILABLE, true);
+
+		return new RuneliteApiUnavailableException($endpoint, $reason, $previous);
+	}
+
+	/**
+	 * @param  callable(): mixed  $callback
+	 */
+	private function cached(string $endpoint, array $parameters, int $ttl, callable $callback): mixed
+	{
+		ksort($parameters);
+		$key = 'runelite:'.md5($endpoint.':'.serialize($parameters));
+
+		return Cache::remember($key, $ttl, $callback);
+	}
 }

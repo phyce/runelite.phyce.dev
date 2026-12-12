@@ -12,162 +12,174 @@ use Tests\TestCase;
  */
 class PluginListLoadingTest extends TestCase
 {
-    private ?string $assetVersion = null;
+	private ?string $assetVersion = null;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
+	protected function setUp(): void
+	{
+		parent::setUp();
 
-        $this->fakeRuneliteApi();
-    }
+		$this->fakeRuneliteApi();
+	}
 
-    public function test_the_homepage_ships_the_list_with_the_page(): void
-    {
-        $page = $this->get(route('home'))->assertOk()->viewData('page');
+	public function test_the_plugin_table_ships_the_list_with_the_page(): void
+	{
+		$page = $this->get(route('plugins.index'))->assertOk()->viewData('page');
 
-        $this->assertCount(1, $page['props']['plugins']);
-    }
+		$this->assertCount(1, $page['props']['plugins']);
+	}
 
-    /**
-     * The list used to be declared twice — once as a shared prop and again by
-     * the controller — which the props resolver collapsed to one copy on the
-     * wire but not before fetching and reshaping it twice. A `range` in the
-     * query separated the two cache keys, so it cost two API calls as well.
-     */
-    public function test_the_homepage_fetches_the_plugin_list_once(): void
-    {
-        $this->get(route('home', ['range' => 'week']))->assertOk();
+	/**
+	 * The list used to be declared twice — once as a shared prop and again by
+	 * the controller — which the props resolver collapsed to one copy on the
+	 * wire but not before fetching and reshaping it twice. A `range` in the
+	 * query separated the two cache keys, so it cost two API calls as well.
+	 */
+	public function test_the_plugin_table_fetches_the_plugin_list_once(): void
+	{
+		$this->get(route('plugins.index', ['range' => 'week']))->assertOk();
 
-        $this->assertSame(1, $this->timesPluginListWasFetched());
-    }
+		$this->assertSame(1, $this->timesPluginListWasFetched());
+	}
 
-    public function test_a_page_that_does_not_show_the_list_never_fetches_it(): void
-    {
-        $this->get(route('top'))->assertOk();
+	public function test_a_page_that_does_not_show_the_list_never_fetches_it(): void
+	{
+		$this->get(route('plugins.top'))->assertOk();
 
-        $this->assertSame(0, $this->timesPluginListWasFetched());
-    }
+		$this->assertSame(0, $this->timesPluginListWasFetched());
+	}
 
-    public function test_another_page_does_not_carry_the_list(): void
-    {
-        $page = $this->get(route('top'))->assertOk()->viewData('page');
+	public function test_another_page_does_not_carry_the_list(): void
+	{
+		$page = $this->get(route('plugins.top'))->assertOk()->viewData('page');
 
-        $this->assertArrayNotHasKey('plugins', $page['props']);
-    }
+		$this->assertArrayNotHasKey('plugins', $page['props']);
+	}
 
-    /**
-     * Deferred props are fetched by the client automatically after paint, which
-     * is exactly what this must not do — the list is only worth fetching once
-     * the visitor opens the search box.
-     */
-    public function test_another_page_does_not_advertise_the_list_for_auto_fetching(): void
-    {
-        $page = $this->get(route('top'))->assertOk()->viewData('page');
+	/**
+	 * Deferred props are fetched by the client automatically after paint, which
+	 * is exactly what this must not do — the list is only worth fetching once
+	 * the visitor opens the search box.
+	 */
+	public function test_another_page_does_not_advertise_the_list_for_auto_fetching(): void
+	{
+		$page = $this->get(route('plugins.top'))->assertOk()->viewData('page');
 
-        $this->assertArrayNotHasKey('deferredProps', $page);
-    }
+		$this->assertArrayNotHasKey('deferredProps', $page);
+	}
 
-    public function test_the_search_box_can_load_the_list_on_demand(): void
-    {
-        $response = $this->withHeaders($this->partialHeaders())->get(route('top'))->assertOk();
+	public function test_another_page_does_not_carry_the_list_on_an_inertia_visit(): void
+	{
+		$response = $this->withHeaders($this->inertiaHeaders())->get(route('plugins.top'))->assertOk();
 
-        $this->assertCount(1, $response->json('props.plugins'));
-    }
+		$this->assertArrayNotHasKey('plugins', $response->json('props'));
+		$this->assertNotContains('plugins', $response->json('sharedProps') ?? []);
+		$this->assertArrayNotHasKey('onceProps', $response->json());
+	}
 
-    /**
-     * A partial response holds one prop but hits the same URL, with the same
-     * X-Inertia header, as a full visit. The two must not share a cache entry,
-     * or a visitor arriving fresh can be served the search box's response.
-     */
-    public function test_partial_and_full_responses_do_not_share_a_cache_entry(): void
-    {
-        $partial = $this->withHeaders($this->partialHeaders())->get(route('top'))->assertOk();
+	public function test_a_partial_reload_asking_for_the_list_on_another_page_gets_nothing(): void
+	{
+		$response = $this->withHeaders($this->partialHeaders())->get(route('plugins.top'))->assertOk();
 
-        $this->assertArrayNotHasKey('metrics', $partial->json('props'));
+		$this->assertArrayNotHasKey('plugins', $response->json('props'));
+		$this->assertSame(0, $this->timesPluginListWasFetched());
+	}
 
-        // withHeaders() accumulates, so the partial headers have to be cleared
-        // or the second request is another partial rather than a full visit.
-        $this->flushHeaders();
+	public function test_the_list_is_an_ordinary_prop_of_the_plugin_table_only(): void
+	{
+		$page = $this->get(route('plugins.index'))->assertOk()->viewData('page');
 
-        $full = $this->withHeaders($this->inertiaHeaders())->get(route('top'))->assertOk();
+		$this->assertNotContains('plugins', $page['sharedProps'] ?? []);
+		$this->assertArrayNotHasKey('onceProps', $page);
+		$this->assertArrayNotHasKey('deferredProps', $page);
+	}
 
-        $this->assertArrayHasKey('metrics', $full->json('props'));
-    }
+	/**
+	 * A partial response holds one prop but hits the same URL, with the same
+	 * X-Inertia header, as a full visit. The two must not share a cache entry,
+	 * or a visitor arriving fresh can be served the search box's response.
+	 */
+	public function test_partial_and_full_responses_do_not_share_a_cache_entry(): void
+	{
+		$partial = $this->withHeaders($this->partialHeaders())->get(route('plugins.top'))->assertOk();
 
-    /**
-     * A client that already holds the list gets a response without it. That
-     * response must not then be handed to a visitor arriving fresh.
-     */
-    public function test_a_client_holding_the_list_does_not_poison_the_cache_for_others(): void
-    {
-        $repeat = $this->withHeaders($this->inertiaHeaders() + [
-            'X-Inertia-Except-Once-Props' => 'plugins',
-        ])->get(route('home'))->assertOk();
+		$this->assertArrayNotHasKey('metrics', $partial->json('props'));
 
-        $this->assertArrayNotHasKey('plugins', $repeat->json('props'));
+		// withHeaders() accumulates, so the partial headers have to be cleared
+		// or the second request is another partial rather than a full visit.
+		$this->flushHeaders();
 
-        // Both visits carry the same X-Inertia header and hit the same URL, so
-        // only the once-props header separates them.
-        $this->flushHeaders();
+		$full = $this->withHeaders($this->inertiaHeaders())->get(route('plugins.top'))->assertOk();
 
-        $fresh = $this->withHeaders($this->inertiaHeaders())->get(route('home'))->assertOk();
+		$this->assertArrayHasKey('metrics', $full->json('props'));
+	}
 
-        $this->assertArrayHasKey('plugins', $fresh->json('props'));
-        $this->assertCount(1, $fresh->json('props.plugins'));
-    }
+	public function test_every_visit_to_the_plugin_table_carries_the_list(): void
+	{
+		$repeat = $this->withHeaders($this->inertiaHeaders() + [
+			'X-Inertia-Except-Once-Props' => 'plugins',
+		])->get(route('plugins.index'))->assertOk();
 
-    private function timesPluginListWasFetched(): int
-    {
-        return collect(Http::recorded())
-            ->filter(fn (array $exchange): bool => parse_url($exchange[0]->url(), PHP_URL_PATH) === '/plugins')
-            ->count();
-    }
+		$this->assertCount(1, $repeat->json('props.plugins'));
 
-    /** The asset version is set per request by the middleware, so read it off a render. */
-    private function inertiaVersion(): string
-    {
-        return $this->assetVersion ??= (string) $this->get(route('top'))->viewData('page')['version'];
-    }
+		$this->flushHeaders();
 
-    /** @return array<string, string> */
-    private function inertiaHeaders(): array
-    {
-        return [
-            'X-Inertia' => 'true',
-            'X-Inertia-Version' => $this->inertiaVersion(),
-        ];
-    }
+		$fresh = $this->withHeaders($this->inertiaHeaders())->get(route('plugins.index'))->assertOk();
 
-    /** @return array<string, string> */
-    private function partialHeaders(): array
-    {
-        return $this->inertiaHeaders() + [
-            'X-Inertia-Partial-Component' => 'Top100',
-            'X-Inertia-Partial-Data' => 'plugins',
-        ];
-    }
+		$this->assertCount(1, $fresh->json('props.plugins'));
+	}
 
-    private function fakeRuneliteApi(): void
-    {
-        $plugin = [
-            'id' => 1,
-            'name' => 'example-plugin',
-            'display' => 'Example Plugin',
-            'author' => 'Example Author',
-            'description' => 'An example plugin.',
-            'tags' => 'example,test',
-            'warning' => '',
-            'created_on' => '2024-01-01T00:00:00.000Z',
-            'updated_on' => '2024-06-01T00:00:00.000Z',
-            'all_time_high' => 200,
-            'current_installs' => 100,
-        ];
+	private function timesPluginListWasFetched(): int
+	{
+		return collect(Http::recorded())
+			->filter(fn (array $exchange): bool => parse_url($exchange[0]->url(), PHP_URL_PATH) === '/plugins')
+			->count();
+	}
 
-        Http::fake([
-            '*/plugins/top' => Http::response(['success' => true, 'data' => ['rankings' => []]]),
-            '*/plugins' => Http::response(['success' => true, 'data' => [$plugin]]),
-            '*/developers' => Http::response(['success' => true, 'data' => ['developers' => []]]),
-            '*' => Http::response(['success' => true, 'data' => []]),
-        ]);
-    }
+	/** The asset version is set per request by the middleware, so read it off a render. */
+	private function inertiaVersion(): string
+	{
+		return $this->assetVersion ??= (string) $this->get(route('plugins.top'))->viewData('page')['version'];
+	}
+
+	/** @return array<string, string> */
+	private function inertiaHeaders(): array
+	{
+		return [
+			'X-Inertia' => 'true',
+			'X-Inertia-Version' => $this->inertiaVersion(),
+		];
+	}
+
+	/** @return array<string, string> */
+	private function partialHeaders(): array
+	{
+		return $this->inertiaHeaders() + [
+			'X-Inertia-Partial-Component' => 'Top100',
+			'X-Inertia-Partial-Data' => 'plugins',
+		];
+	}
+
+	private function fakeRuneliteApi(): void
+	{
+		$plugin = [
+			'id' => 1,
+			'name' => 'example-plugin',
+			'display' => 'Example Plugin',
+			'author' => 'Example Author',
+			'description' => 'An example plugin.',
+			'tags' => 'example,test',
+			'warning' => '',
+			'created_on' => '2024-01-01T00:00:00.000Z',
+			'updated_on' => '2024-06-01T00:00:00.000Z',
+			'all_time_high' => 200,
+			'current_installs' => 100,
+		];
+
+		Http::fake([
+			'*/plugins/top' => Http::response(['success' => true, 'data' => ['rankings' => []]]),
+			'*/plugins' => Http::response(['success' => true, 'data' => [$plugin]]),
+			'*/developers' => Http::response(['success' => true, 'data' => ['developers' => []]]),
+			'*' => Http::response(['success' => true, 'data' => []]),
+		]);
+	}
 }

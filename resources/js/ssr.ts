@@ -8,23 +8,23 @@ import { renderToString } from 'vue/server-renderer';
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 createServer(
-    (page) =>
-        createInertiaApp({
-            page,
-            render: renderToString,
-            title: (title) => title || appName,
-            resolve: resolvePage,
-            setup: ({ App, props, plugin }) =>
-                createSSRApp({ render: () => h(App, props) }).use(plugin),
-        }),
-    {
-        port: Number(process.env.SSR_PORT ?? 13714),
-        cluster: process.env.SSR_CLUSTER === 'true',
-    },
+	(page) =>
+		createInertiaApp({
+			page,
+			render: renderToString,
+			title: (title) => title || appName,
+			resolve: resolvePage,
+			setup: ({ App, props, plugin }) =>
+				createSSRApp({ render: () => h(App, props) }).use(plugin),
+		}),
+	{
+		port: Number(process.env.SSR_PORT ?? 13714),
+		cluster: process.env.SSR_CLUSTER === 'true',
+	},
 );
 
 function resolvePage(name: string) {
-    const pages = import.meta.glob<DefineComponent>('./pages/**/*.vue');
+	const pages = import.meta.glob<DefineComponent>('./pages/**/*.vue');
 
-    return resolvePageComponent<DefineComponent>(`./pages/${name}.vue`, pages);
+	return resolvePageComponent<DefineComponent>(`./pages/${name}.vue`, pages);
 }

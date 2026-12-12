@@ -1,316 +1,461 @@
 <script setup lang="ts">
+import { router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { topAbsolute } from '@/actions/App/Http/Controllers/MetricsController';
 import { show } from '@/actions/App/Http/Controllers/PluginController';
+import PluginTabs from '@/components/PluginTabs.vue';
+import ScrollRow from '@/components/ScrollRow.vue';
+import SectionHeader from '@/components/SectionHeader.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { GrowthEntry } from '@/types';
 import { formatNumber } from '@/utils/formatting';
-import { Head, router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { PLUGIN_PERIODS } from '@/utils/periods';
+import { PERIOD_CACHE_TAG } from '@/utils/prefetch';
+import { visitTableLink } from '@/utils/tableLinks';
 
 defineOptions({ layout: AppLayout });
 
 const props = defineProps<{
-    entries: GrowthEntry[] | null;
-    period: string;
+	entries: GrowthEntry[] | null;
+	period: string;
 }>();
 
 const currentPeriod = ref(props.period);
 
-const periods = [
-    { value: '24h', label: '24h' },
-    { value: '7d', label: '7d' },
-    { value: '30d', label: '30d' },
-    { value: '180d', label: '180d' },
-    { value: '1y', label: '1y' },
-];
+let latestPeriodRequest = 0;
 
 function setPeriod(period: string): void {
-    currentPeriod.value = period;
-    router.get('/top/absolute', { period }, { preserveState: true, preserveScroll: true });
+	currentPeriod.value = period;
+
+	const request = ++latestPeriodRequest;
+
+	router.get(
+		topAbsolute.url(),
+		{ period },
+		{
+			preserveState: true,
+			preserveScroll: true,
+			invalidateCacheTags: [PERIOD_CACHE_TAG],
+			onFinish: () => {
+				if (request === latestPeriodRequest) {
+					currentPeriod.value = props.period;
+				}
+			},
+		},
+	);
 }
 
 function hasWindowBaseline(entry: GrowthEntry): boolean {
-    if (!entry.plugin.created_on || !entry.window_start) {
-        return true;
-    }
-    return new Date(entry.plugin.created_on) <= new Date(entry.window_start);
+	if (!entry.plugin.created_on || !entry.window_start) {
+		return true;
+	}
+	return new Date(entry.plugin.created_on) <= new Date(entry.window_start);
 }
 
 const rows = computed((): GrowthEntry[] => props.entries ?? []);
 </script>
 
 <template>
-    <Head title="Most Popular | RuneLite Plugin Stats" />
+	<div class="top-absolute">
+		<SectionHeader title="Most Popular" subtitle="Ranked by total install count gained in the selected time period." wide-controls>
+			<template #controls>
+				<div class="top-absolute__periods">
+					<ScrollRow>
+						<button
+							v-for="periodOption in PLUGIN_PERIODS"
+							:key="periodOption.value"
+							class="top-absolute__period-button"
+							:class="currentPeriod === periodOption.value ? 'top-absolute__period-button--active' : 'top-absolute__period-button--inactive'"
+							@click="setPeriod(periodOption.value)"
+						>
+							{{ periodOption.label }}
+						</button>
+					</ScrollRow>
+				</div>
+			</template>
+			<template #tabs>
+				<PluginTabs />
+			</template>
+		</SectionHeader>
 
-    <div class="top-absolute">
-        <div class="top-absolute__top-bar">
-            <div class="top-absolute__header">
-                <h1 class="top-absolute__title">Most Popular</h1>
-                <p class="top-absolute__subtitle">Ranked by total install count gained in the selected time period.</p>
-            </div>
+		<div v-if="!rows.length" class="top-absolute__empty">
+			<p>Growth data is not yet available for this period. Check back soon.</p>
+		</div>
 
-            <div class="top-absolute__periods">
-                <button
-                    v-for="p in periods"
-                    :key="p.value"
-                    class="top-absolute__period-btn"
-                    :class="currentPeriod === p.value ? 'top-absolute__period-btn--active' : 'top-absolute__period-btn--inactive'"
-                    @click="setPeriod(p.value)"
-                >
-                    {{ p.label }}
-                </button>
-            </div>
-        </div>
-
-        <div v-if="!rows.length" class="top-absolute__empty">
-            <p>Growth data is not yet available for this period. Check back soon.</p>
-        </div>
-
-        <div v-else class="top-absolute__wrapper">
-            <table class="top-absolute__table">
-                <thead class="top-absolute__head">
-                    <tr>
-                        <th scope="col" class="top-absolute__head-cell top-absolute__head-cell--rank">#</th>
-                        <th scope="col" class="top-absolute__head-cell">Plugin</th>
-                        <th scope="col" class="top-absolute__head-cell top-absolute__head-cell--num">Installs</th>
-                        <th scope="col" class="top-absolute__head-cell top-absolute__head-cell--num">% Change</th>
-                        <th scope="col" class="top-absolute__head-cell"><span class="top-absolute__head-cell-label">Stats</span></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="(entry, index) in rows"
-                        :key="entry.plugin.id"
-                        class="top-absolute__row"
-                        :class="index % 2 === 0 ? 'top-absolute__row--even' : 'top-absolute__row--odd'"
-                    >
-                        <td class="top-absolute__cell top-absolute__cell--rank">{{ entry.rank }}</td>
-                        <td class="top-absolute__cell">
-                            <div class="top-absolute__plugin">
-                                <a
-                                    :href="`https://runelite.net/plugin-hub/show/${entry.plugin.name}`"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    class="top-absolute__plugin-name"
-                                >{{ entry.plugin.display || entry.plugin.name }}</a>
-                                <span v-if="entry.plugin.author" class="top-absolute__plugin-author">by {{ entry.plugin.author }}</span>
-                            </div>
-                        </td>
-                        <td class="top-absolute__cell top-absolute__cell--installs">
-                            <div class="top-absolute__installs">
-                                <span class="top-absolute__installs-total">{{ formatNumber(entry.plugin.current_installs) }}</span>
-                                <span class="top-absolute__installs-gain">+{{ formatNumber(entry.absolute_growth) }}</span>
-                            </div>
-                        </td>
-                        <td class="top-absolute__cell top-absolute__cell--pct">
-                            {{ hasWindowBaseline(entry) ? (entry.pct_growth >= 0 ? '+' : '') + entry.pct_growth.toFixed(1) + '%' : '—' }}
-                        </td>
-                        <td class="top-absolute__cell top-absolute__cell--action">
-                            <a :href="show.url(entry.plugin.name)" class="top-absolute__stats-link">Stats</a>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
+		<div v-else class="top-absolute__wrapper" scroll-region>
+			<table class="top-absolute__table">
+				<thead class="top-absolute__head">
+					<tr>
+						<th scope="col" class="top-absolute__head-cell top-absolute__head-cell--rank">#</th>
+						<th scope="col" class="top-absolute__head-cell">Plugin</th>
+						<th scope="col" class="top-absolute__head-cell top-absolute__head-cell--numeric">Installs</th>
+						<th scope="col" class="top-absolute__head-cell top-absolute__head-cell--numeric">Change</th>
+						<th scope="col" class="top-absolute__head-cell"><span class="top-absolute__head-cell-label">Stats</span></th>
+					</tr>
+				</thead>
+				<tbody @click="visitTableLink">
+					<tr
+						v-for="(entry, index) in rows"
+						:key="entry.plugin.id"
+						class="top-absolute__row"
+						:class="index % 2 === 0 ? 'top-absolute__row--even' : 'top-absolute__row--odd'"
+					>
+						<td class="top-absolute__cell top-absolute__cell--rank">{{ entry.rank }}</td>
+						<td class="top-absolute__cell">
+							<div class="top-absolute__plugin">
+								<a
+									:href="`https://runelite.net/plugin-hub/show/${entry.plugin.name}`"
+									target="_blank"
+									rel="noopener noreferrer"
+									class="top-absolute__plugin-name"
+								>{{ entry.plugin.display || entry.plugin.name }}</a>
+								<span v-if="entry.plugin.author" class="top-absolute__plugin-author">by {{ entry.plugin.author }}</span>
+							</div>
+						</td>
+						<td class="top-absolute__cell top-absolute__cell--installs">
+							<div class="top-absolute__installs">
+								<span class="top-absolute__installs-total">{{ formatNumber(entry.plugin.current_installs) }}</span>
+								<span class="top-absolute__installs-gain">+{{ formatNumber(entry.absolute_growth) }}</span>
+							</div>
+						</td>
+						<td class="top-absolute__cell top-absolute__cell--percent">
+							{{ hasWindowBaseline(entry) ? (entry.pct_growth >= 0 ? '+' : '') + entry.pct_growth.toFixed(1) + '%' : '—' }}
+						</td>
+						<td class="top-absolute__cell top-absolute__cell--action">
+							<a :href="show.url(entry.plugin.name)" class="top-absolute__statistics-link">Stats</a>
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
 </template>
 
 <style scoped>
 @reference "tailwindcss";
 
 .top-absolute {
-    @apply mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 pt-2 sm:gap-6 sm:pt-4;
+	@apply mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 pt-2 sm:gap-6 sm:pt-4;
 }
 
 /* ── Top bar ── */
 
-.top-absolute__top-bar {
-    @apply flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3;
-}
-
-.top-absolute__header {
-    @apply flex flex-col gap-0.5;
-}
-
-.top-absolute__title {
-    @apply text-xl font-bold tracking-tight text-orange-500 sm:text-2xl;
-}
-
-.top-absolute__subtitle {
-    @apply hidden text-sm text-gray-400 sm:block;
-}
-
 /* ── Period selector ── */
 
 .top-absolute__periods {
-    @apply flex flex-shrink-0 flex-wrap gap-1.5 sm:gap-2 sm:justify-end;
+	@apply flex flex-shrink-0 flex-wrap gap-1.5 sm:gap-2;
 }
 
-.top-absolute__period-btn {
-    @apply rounded-full px-3 py-1 text-sm font-medium transition-colors duration-100 sm:px-4;
+.top-absolute__period-button {
+	@apply rounded-full px-3 py-1 text-sm font-medium transition-colors duration-100 sm:px-4;
 }
 
-.top-absolute__period-btn--active {
-    background: #c54704;
-    color: #fff;
+.top-absolute__period-button--active {
+	background: #c54704;
+	border: 1px solid #c54704;
+	color: #fff;
 }
 
-.top-absolute__period-btn--inactive {
-    @apply bg-neutral-800 text-gray-400;
-    border: 1px solid #333;
+.top-absolute__period-button--inactive {
+	@apply bg-neutral-800 text-gray-400;
+	border: 1px solid #333;
 }
 
-.top-absolute__period-btn--inactive:hover {
-    background: #3a2010;
-    color: #ff6c21;
-    border-color: rgba(255, 108, 33, 0.3);
+.top-absolute__period-button--inactive:hover {
+	background: #3a2010;
+	color: #ff6c21;
+	border-color: rgba(255, 108, 33, 0.3);
 }
 
 /* ── Empty ── */
 
 .top-absolute__empty {
-    @apply rounded-lg border border-neutral-700 bg-neutral-900 p-10 text-center text-gray-400;
+	@apply rounded-lg border border-neutral-700 bg-neutral-900 p-10 text-center text-gray-400;
 }
 
 /* ── Table wrapper ── */
 
 .top-absolute__wrapper {
-    position: relative;
-    @apply -mx-4 overflow-x-auto border-y border-neutral-700 sm:mx-0 sm:rounded-xl sm:border;
-    scrollbar-width: thin;
-    scrollbar-color: #c54704 #1a1a1a;
+	position: relative;
+	@apply -mx-4 overflow-x-auto border-y border-neutral-700 sm:mx-0 sm:rounded-xl sm:border;
+	scrollbar-width: thin;
+	scrollbar-color: #c54704 #1a1a1a;
 }
 
 .top-absolute__wrapper::-webkit-scrollbar {
-    height: 6px;
+	height: 6px;
 }
 
 .top-absolute__wrapper::-webkit-scrollbar-track {
-    background: #1a1a1a;
+	background: #1a1a1a;
 }
 
 .top-absolute__wrapper::-webkit-scrollbar-thumb {
-    background-color: #c54704;
-    border-radius: 4px;
+	background-color: #c54704;
+	border-radius: 4px;
 }
 
 /* ── Table ── */
 
 .top-absolute__table {
-    @apply w-full text-left text-sm;
+	@apply w-full text-left text-sm;
 }
 
 /* ── Head ── */
 
 .top-absolute__head {
-    background: #0d0d0d;
-    border-bottom: 1px solid #2a2a2a;
+	background: #0d0d0d;
+	border-bottom: 1px solid #2a2a2a;
 }
 
 .top-absolute__head-cell {
-    @apply px-2 py-2 text-xs font-medium uppercase tracking-wider text-gray-400 sm:px-4 sm:py-3;
+	@apply px-2 py-2 text-xs font-medium uppercase tracking-wider text-gray-400 sm:px-4 sm:py-3;
 }
 
 .top-absolute__head-cell--rank {
-    @apply w-8 text-right sm:w-12;
-    padding-right: 0;
+	@apply w-8 text-right sm:w-12;
+	padding-right: 0;
 }
 
-.top-absolute__head-cell--num {
-    @apply text-right;
-    width: 1%;
-    white-space: nowrap;
+.top-absolute__head-cell--numeric {
+	@apply text-right;
+	width: 1%;
+	white-space: nowrap;
 }
 
 /* ── Rows ── */
 
 .top-absolute__row {
-    @apply transition-colors duration-75;
-    border-bottom: 1px solid #1e1e1e;
+	@apply transition-colors duration-75;
+	border-bottom: 1px solid #1e1e1e;
 }
 
 .top-absolute__row--even {
-    @apply bg-neutral-900;
+	@apply bg-neutral-900;
 }
 
 .top-absolute__row--odd {
-    background: #222222;
+	background: #222222;
 }
 
 .top-absolute__row:hover {
-    background: #3a2010;
+	background: #3a2010;
 }
 
 /* ── Cells ── */
 
 .top-absolute__cell {
-    @apply px-2 py-1.5 sm:px-4 sm:py-2.5;
+	@apply px-2 py-1.5 sm:px-4 sm:py-2.5;
 }
 
 .top-absolute__cell--rank {
-    @apply w-8 text-right text-sm font-medium tabular-nums text-gray-400 sm:w-12;
-    padding-right: 0;
+	@apply w-8 text-right text-sm font-medium tabular-nums text-gray-400 sm:w-12;
+	padding-right: 0;
 }
 
 .top-absolute__cell--installs {
-    @apply text-right;
-    width: 1%;
+	@apply text-right;
+	width: 1%;
 }
 
 .top-absolute__installs {
-    @apply flex flex-col items-end gap-0;
+	@apply flex flex-col items-end gap-0;
 }
 
 .top-absolute__installs-total {
-    @apply text-sm font-bold tabular-nums text-gray-200;
+	@apply text-sm font-bold tabular-nums text-gray-200;
 }
 
 .top-absolute__installs-gain {
-    @apply text-xs tabular-nums;
-    color: #4ade80;
+	@apply text-xs tabular-nums;
+	color: #4ade80;
 }
 
-.top-absolute__cell--pct {
-    @apply text-right tabular-nums font-medium text-gray-300;
-    width: 1%;
-    white-space: nowrap;
+.top-absolute__cell--percent {
+	@apply text-right tabular-nums font-medium text-gray-300;
+	width: 1%;
+	white-space: nowrap;
 }
 
 .top-absolute__cell--action {
-    @apply text-right;
-    width: 1%;
-    white-space: nowrap;
+	@apply text-right;
+	width: 1%;
+	white-space: nowrap;
 }
 
 /* ── Plugin name + author ── */
 
 .top-absolute__plugin {
-    @apply flex flex-col gap-0 min-w-0;
+	@apply flex flex-col gap-0 min-w-0;
 }
 
 .top-absolute__plugin-name {
-    @apply truncate text-sm font-medium text-orange-400 transition-colors duration-100 hover:text-orange-300;
+	@apply truncate text-sm font-medium text-orange-400 transition-colors duration-100 hover:text-orange-300;
 }
 
 .top-absolute__plugin-author {
-    @apply truncate text-xs text-gray-400;
+	@apply truncate text-xs text-gray-400;
 }
 
 /* ── Stats link ── */
 
-.top-absolute__stats-link {
-    @apply shrink-0 rounded px-2 py-1 text-xs font-medium transition-colors duration-100;
-    background: rgba(197, 71, 4, 0.2);
-    border: 1px solid rgba(255, 108, 33, 0.45);
-    color: #fb923c;
+.top-absolute__statistics-link {
+	@apply shrink-0 rounded px-2 py-1 text-xs font-medium transition-colors duration-100;
+	background: rgba(197, 71, 4, 0.2);
+	border: 1px solid rgba(255, 108, 33, 0.45);
+	color: #fb923c;
 }
 
-.top-absolute__stats-link:hover {
-    background: #c54704;
-    border-color: #c54704;
-    color: #fff;
+.top-absolute__statistics-link:hover {
+	background: #c54704;
+	border-color: #c54704;
+	color: #fff;
 }
 
 .top-absolute__head-cell-label {
-    @apply sr-only;
+	@apply sr-only;
+}
+@media (width < 40rem) {
+	.top-absolute__periods {
+		@apply -mx-4 block;
+	}
+
+	.top-absolute__period-button {
+		@apply relative inline-flex min-w-11 flex-shrink-0 items-center justify-center;
+		min-height: 1.875rem;
+		margin-block: 0.4375rem;
+		border-width: 0;
+	}
+
+	.top-absolute__period-button::after {
+		@apply absolute;
+		content: '';
+		inset: -0.4375rem 0;
+	}
+
+	.top-absolute__period-button--inactive,
+	.top-absolute__period-button--inactive:hover {
+		box-shadow: inset 0 0 0 1px #333;
+	}
+
+	.top-absolute__period-button--inactive:hover {
+		box-shadow: inset 0 0 0 1px rgba(255, 108, 33, 0.3);
+	}
+
+	.top-absolute__wrapper {
+		@apply overflow-visible;
+	}
+
+	.top-absolute__head {
+		display: none;
+	}
+
+	.top-absolute__table,
+	.top-absolute__table tbody {
+		@apply block;
+	}
+
+	.top-absolute__row {
+		@apply relative grid min-h-16 items-start gap-x-3 py-3 pr-9 pl-3;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		border-bottom: 1px solid #2e2e2e;
+	}
+
+	.top-absolute__row:last-child {
+		border-bottom: 0;
+	}
+
+	.top-absolute__row--even,
+	.top-absolute__row--odd {
+		background: #171717;
+	}
+
+	.top-absolute__row:active {
+		background: #3a2010;
+	}
+
+	.top-absolute__cell {
+		@apply block w-auto p-0 text-right;
+	}
+
+	.top-absolute__cell--rank {
+		@apply min-w-7 leading-6;
+		grid-column: 1;
+		grid-row: 1 / span 2;
+	}
+
+	.top-absolute__cell:nth-child(2) {
+		@apply min-w-0 text-left;
+		grid-column: 2;
+		grid-row: 1 / span 2;
+	}
+
+	.top-absolute__plugin {
+		@apply gap-0.5;
+	}
+
+	.top-absolute__plugin-name {
+		@apply text-base whitespace-normal;
+		overflow-wrap: anywhere;
+	}
+
+	.top-absolute__plugin-author {
+		@apply text-sm whitespace-normal;
+		overflow-wrap: anywhere;
+	}
+
+	.top-absolute__cell--installs {
+		grid-column: 3;
+		grid-row: 1;
+	}
+
+	.top-absolute__cell--percent {
+		@apply text-sm font-normal text-gray-400;
+		grid-column: 3;
+		grid-row: 2;
+	}
+
+	.top-absolute__installs-total {
+		@apply text-base;
+	}
+
+	.top-absolute__installs-total::before {
+		@apply bg-gray-400;
+		content: '';
+		display: inline-block;
+		width: 0.85em;
+		height: 0.85em;
+		margin-right: 0.3em;
+		vertical-align: -0.05em;
+		-webkit-mask: var(--icon-installs) center / contain no-repeat;
+		mask: var(--icon-installs) center / contain no-repeat;
+	}
+
+	.top-absolute__installs-gain {
+		@apply text-sm;
+	}
+
+	.top-absolute__cell--action {
+		display: contents;
+	}
+
+	.top-absolute__statistics-link,
+	.top-absolute__statistics-link:hover {
+		@apply absolute inset-0 z-1 rounded-none border-0 bg-transparent p-0 text-sm;
+		color: transparent;
+	}
+
+	.top-absolute__statistics-link::after {
+		@apply absolute top-1/2 right-4 size-2;
+		content: '';
+		border-top: 2px solid #737373;
+		border-right: 2px solid #737373;
+		transform: translateY(-50%) rotate(45deg);
+	}
+
+	.top-absolute__statistics-link:focus-visible {
+		outline: 2px solid #ff6c21;
+		outline-offset: -2px;
+	}
 }
 </style>
