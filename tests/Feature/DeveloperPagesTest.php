@@ -33,6 +33,25 @@ class DeveloperPagesTest extends TestCase
 			->assertInertia(fn ($page) => $page->where('developer.slug', 'mr-sableye'));
 	}
 
+	public function test_an_earlier_slug_redirects_permanently_to_the_page_the_api_answers_with(): void
+	{
+		$profile = ['slug' => 'louishong', 'name' => 'LouisHong'] + $this->profile([], []);
+
+		Http::fake([
+			'*/developers/thelouishong' => Http::response(['success' => true, 'data' => $profile]),
+			'*/developers/louishong' => Http::response(['success' => true, 'data' => $profile]),
+			'*' => Http::response(['success' => true, 'data' => []]),
+		]);
+
+		$this->get('/developers/thelouishong')
+			->assertMovedPermanently()
+			->assertRedirect(route('developers.show', ['username' => 'louishong']));
+
+		$this->get(route('developers.show', ['username' => 'louishong']))
+			->assertSuccessful()
+			->assertInertia(fn ($page) => $page->where('developer.slug', 'louishong'));
+	}
+
 	public function test_unknown_developer_returns_404(): void
 	{
 		$this->fakeRuneliteApi();

@@ -363,6 +363,14 @@ const visibleDevelopers = computed((): DeveloperSummary[] => {
 }
 
 @media (width < 40rem) {
+	.developers {
+		@apply gap-2 px-(--page-edge);
+	}
+
+	.developers__empty {
+		@apply p-3;
+	}
+
 	.developers__controls {
 		@apply flex-wrap gap-y-2;
 	}
@@ -376,7 +384,7 @@ const visibleDevelopers = computed((): DeveloperSummary[] => {
 	}
 
 	.developers__wrapper {
-		@apply overflow-visible;
+		@apply -mx-(--page-edge) overflow-visible;
 	}
 
 	.developers__head {
@@ -389,8 +397,8 @@ const visibleDevelopers = computed((): DeveloperSummary[] => {
 	}
 
 	.developers__row {
-		@apply relative flex min-h-16 flex-wrap items-baseline gap-x-1 py-3 pr-9;
-		padding-left: 3.75rem;
+		@apply relative flex min-h-16 flex-wrap items-baseline gap-x-1 py-3 pr-(--page-chevron-room);
+		padding-left: calc(var(--page-edge) + 3rem);
 		border-bottom: 1px solid #2e2e2e;
 	}
 
@@ -412,7 +420,7 @@ const visibleDevelopers = computed((): DeveloperSummary[] => {
 	}
 
 	.developers__cell--rank {
-		@apply absolute top-3 left-3 w-auto min-w-9 text-sm leading-6;
+		@apply absolute top-3 left-(--page-edge) w-auto min-w-9 text-sm leading-6;
 	}
 
 	.developers__cell:nth-child(2) {
@@ -431,7 +439,7 @@ const visibleDevelopers = computed((): DeveloperSummary[] => {
 	}
 
 	.developers__name::before {
-		@apply absolute top-1/2 right-4 size-2;
+		@apply absolute top-1/2 right-(--page-chevron) size-2;
 		content: '';
 		border-top: 2px solid #737373;
 		border-right: 2px solid #737373;
@@ -479,8 +487,8 @@ const visibleDevelopers = computed((): DeveloperSummary[] => {
 		height: 0.85em;
 		margin-right: 0.3em;
 		vertical-align: -0.05em;
-		-webkit-mask: var(--icon-installs) center / contain no-repeat;
-		mask: var(--icon-installs) center / contain no-repeat;
+		-webkit-mask: var(--icon-downloads) center / contain no-repeat;
+		mask: var(--icon-downloads) center / contain no-repeat;
 	}
 
 	.developers__cell--date {

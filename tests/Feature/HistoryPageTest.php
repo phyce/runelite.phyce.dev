@@ -132,7 +132,7 @@ test('the history page renders with its exact title, description, canonical and 
 
 	$url = route('history');
 	$title = 'Plugin Hub History | RuneLite Plugin Stats';
-	$description = 'A timeline of the RuneLite Plugin Hub since April 2024: plugins released and removed, major Old School RuneScape updates and player counts.';
+	$description = 'A timeline of the RuneLite Plugin Hub since December 2019: plugins released and removed, major Old School RuneScape updates and player counts.';
 
 	expect($url)->toMatch('#^https?://[^/]+/history$#')
 		->and($description)->not->toContain('installs');
@@ -330,6 +330,30 @@ test('the first and last day come from the history index', function (): void {
 	$this->get('/history')
 		->assertSuccessful()
 		->assertInertia(fn ($page) => $page->where('firstDay', '2024-04-24')->where('lastDay', '2026-11-18'));
+});
+
+test('an index of 85 months from December 2019 gives the whole span, and only the newest months reach the feed and the api', function (): void {
+	$months = array_map(
+		fn (int $offset): string => CarbonImmutable::parse('2026-12-01', 'UTC')->subMonthsNoOverflow($offset)->format('Y-m'),
+		range(0, 84),
+	);
+
+	fakeHistoryApi(
+		historyIndexPayload(
+			array_map(fn (string $month): array => historyMonthCounts($month, releases: 3), $months),
+			overrides: ['first_day' => '2019-12-13', 'last_day' => '2026-12-12', 'data_through' => '2026-12-12'],
+		),
+		array_combine($months, array_map(fn (string $month): array => historyDays($month, 3), $months)),
+	);
+
+	$response = $this->get('/history')
+		->assertSuccessful()
+		->assertInertia(fn ($page) => $page->component('History')->where('firstDay', '2019-12-13')->where('lastDay', '2026-12-12')->has('months', 85));
+
+	expect(array_column($response->inertiaProps('months'), 'month'))->toBe($months)
+		->and($months[84])->toBe('2019-12')
+		->and(historyFeedMonths($response))->toBe(['2026-12', '2026-11', '2026-10', '2026-09'])
+		->and(historyApiPaths())->toBe(['/hub/history', '/hub/history/2026-12', '/hub/history/2026-11', '/hub/history/2026-10', '/hub/history/2026-09']);
 });
 
 test('a malformed first or last day falls back to the oldest and newest month', function (mixed $firstDay, mixed $lastDay, string $expectedFirst, string $expectedLast): void {

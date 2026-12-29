@@ -52,6 +52,13 @@ class ClientPluginPayloadTest extends TestCase
 		], $fields);
 	}
 
+	public function test_it_keeps_the_release_time_of_a_plugin_without_installs(): void
+	{
+		$this->fakeRuneliteApi(0);
+
+		$this->assertSame('2024-01-01T00:00:00.000Z', $this->tablePlugins()[0]['created_on']);
+	}
+
 	/** @return array<int, array<string, mixed>> */
 	private function tablePlugins(): array
 	{
@@ -62,7 +69,7 @@ class ClientPluginPayloadTest extends TestCase
 		return $response->viewData('page')['props']['plugins'];
 	}
 
-	private function fakeRuneliteApi(): void
+	private function fakeRuneliteApi(int $installs = 100): void
 	{
 		$plugin = [
 			'id' => 1,
@@ -77,7 +84,7 @@ class ClientPluginPayloadTest extends TestCase
 			'created_on' => '2024-01-01T00:00:00.000Z',
 			'updated_on' => '2024-06-01T00:00:00.000Z',
 			'all_time_high' => 200,
-			'current_installs' => 100,
+			'current_installs' => $installs,
 		];
 
 		Http::fake([

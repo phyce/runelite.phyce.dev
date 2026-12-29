@@ -33,7 +33,7 @@ class DeveloperController extends Controller
 
 		$count = $data['count'] ?? 0;
 		$description = $count
-			? "Browse all {$count} RuneLite plugin developers, with install counts, plugin counts, and how long each has been contributing to the plugin hub."
+			? 'Browse all '.number_format($count).' RuneLite plugin developers, with install counts, plugin counts, and how long each has been contributing to the plugin hub.'
 			: 'Browse every RuneLite plugin developer, with install counts, plugin counts, and how long each has been contributing to the plugin hub.';
 
 		SEOTools::setTitle('Developers | RuneLite Plugin Stats');

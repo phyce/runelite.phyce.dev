@@ -170,7 +170,6 @@ const titleId = computed(() => `history-week-${props.week.start}`);
 
 @media (width < 40rem) {
 	.history-week {
-		width: min(320px, calc(100vw - 72px));
 		scroll-snap-align: center;
 	}
 

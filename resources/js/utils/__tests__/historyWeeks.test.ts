@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildWeeks, groupWeeks, monthStartScroll, nearestWeekScroll, parseSavedTrack, restoredScroll } from '@/utils/historyWeeks';
+import { buildWeeks, groupWeeks, monthStartScroll, nearestWeekScroll, parseSavedTrack, restoredScroll, scrollBelowCover, weekOutOfSight } from '@/utils/historyWeeks';
 import type { TrackGeometry } from '@/utils/historyWeeks';
 
 const GEOMETRY: TrackGeometry = { start: 16, pitch: 330, width: 318, count: 135 };
@@ -114,5 +114,81 @@ describe('the month buttons of the History timeline', () => {
 	it('ignores a left edge within two pixels of a month start', () => {
 		expect(monthStartScroll('next', 8 * pitch - 1.5, geometry, groups, maximumScroll)).toBe(maximumScroll);
 		expect(monthStartScroll('previous', 8 * pitch + 1.5, geometry, groups, maximumScroll)).toBe(4 * pitch);
+	});
+});
+
+describe('the weeks of the hub history from December 2019', () => {
+	const weeks = buildWeeks('2019-12-13', '2026-12-12');
+	const groups = groupWeeks(weeks);
+
+	it('are 366 weeks, the first beginning on Monday 9 December 2019', () => {
+		expect(weeks).toHaveLength(366);
+		expect(weeks[0].start).toBe('2019-12-09');
+		expect(weeks[weeks.length - 1].start).toBe('2026-12-07');
+	});
+
+	it('fall into 85 month groups from December 2019 to December 2026', () => {
+		expect(groups).toHaveLength(85);
+		expect(groups[0].month).toBe('2019-12');
+		expect(groups[groups.length - 1].month).toBe('2026-12');
+		expect(groups.reduce((total, group) => total + group.weeks.length, 0)).toBe(366);
+	});
+});
+
+describe('a week the swipe landed on', () => {
+	const viewTop = 186;
+	const viewBottom = 501;
+	const fifth = (viewBottom - viewTop) / 5;
+
+	it('is in sight when a short week shows in full', () => {
+		expect(weekOutOfSight(viewTop, viewBottom, 212, 232)).toBe(false);
+		expect(weekOutOfSight(viewTop, viewBottom, viewTop, viewBottom)).toBe(false);
+	});
+
+	it('is out of sight just below a fifth of the view, not at a fifth or just above', () => {
+		expect(weekOutOfSight(viewTop, viewBottom, -400, viewTop + fifth - 0.5)).toBe(true);
+		expect(weekOutOfSight(viewTop, viewBottom, -400, viewTop + fifth)).toBe(false);
+		expect(weekOutOfSight(viewTop, viewBottom, -400, viewTop + fifth + 0.5)).toBe(false);
+	});
+
+	it('stays in sight while half of a short week shows', () => {
+		expect(weekOutOfSight(viewTop, viewBottom, viewTop - 45, viewTop + 45)).toBe(false);
+		expect(weekOutOfSight(viewTop, viewBottom, viewTop - 46, viewTop + 44)).toBe(true);
+	});
+
+	it('is out of sight above and below the view', () => {
+		expect(weekOutOfSight(viewTop, viewBottom, -300, -86)).toBe(true);
+		expect(weekOutOfSight(viewTop, viewBottom, -28, viewTop)).toBe(true);
+		expect(weekOutOfSight(viewTop, viewBottom, viewBottom, viewBottom + 214)).toBe(true);
+	});
+
+	it('follows the same fifth when the week is taller than the screen', () => {
+		expect(weekOutOfSight(viewTop, viewBottom, -700, 1200)).toBe(false);
+		expect(weekOutOfSight(viewTop, viewBottom, viewBottom - fifth - 1, 1900)).toBe(false);
+		expect(weekOutOfSight(viewTop, viewBottom, viewBottom - fifth + 1, 1900)).toBe(true);
+	});
+
+	it('moves nothing when the screen has no room for weeks', () => {
+		expect(weekOutOfSight(240, 240, 300, 500)).toBe(false);
+		expect(weekOutOfSight(306, 240, 330, 500)).toBe(false);
+	});
+});
+
+describe('where the slide to a week ends', () => {
+	it('puts the weeks right under the chart while the header stays hidden', () => {
+		expect(scrollBelowCover(328, 900, 186, 56, true)).toBe(142);
+	});
+
+	it('leaves room for a header that is showing', () => {
+		expect(scrollBelowCover(328, 900, 186, 56, false)).toBe(86);
+	});
+
+	it('leaves room for the header that comes back near the top of the page', () => {
+		expect(scrollBelowCover(230, 900, 186, 56, true)).toBe(0);
+		expect(scrollBelowCover(242, 900, 186, 56, true)).toBe(56);
+	});
+
+	it('counts on the header hiding when the page moves down', () => {
+		expect(scrollBelowCover(328, 0, 186, 56, false)).toBe(142);
 	});
 });

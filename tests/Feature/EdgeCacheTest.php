@@ -172,14 +172,14 @@ function edgeCacheCookieNames(TestResponse $response): array
 
 function edgeCacheKeepHeader(int $maxAge): string
 {
-	return "public, max-age={$maxAge}, stale-while-revalidate=86400, stale-if-error=604800";
+	return "public, max-age={$maxAge}, stale-while-revalidate=1800, stale-if-error=172800";
 }
 
-test('a plugin page may be kept for a day with the exact header', function (): void {
+test('a plugin page may be kept for an hour with the exact header', function (): void {
 	$response = $this->get('/plugin/quest-helper')->assertSuccessful();
 
 	expect(edgeCacheHeaderValues($response))
-		->toBe(['public, max-age=86400, stale-while-revalidate=86400, stale-if-error=604800']);
+		->toBe(['public, max-age=3600, stale-while-revalidate=1800, stale-if-error=172800']);
 });
 
 test('plain pages may be kept at the edge for their route time', function (string $address, int $maxAge): void {
@@ -191,9 +191,9 @@ test('plain pages may be kept at the edge for their route time', function (strin
 	'the plugin list' => ['/plugins', 3600],
 	'a period page without a period' => ['/plugins/top/absolute', 3600],
 	'the sitemap' => ['/sitemap.xml', 3600],
-	'a plugin page' => ['/plugin/quest-helper', 86400],
-	'a tag page' => ['/tag/pvm', 86400],
-	'a developer page' => ['/developers/mr-sableye', 86400],
+	'a plugin page' => ['/plugin/quest-helper', 3600],
+	'a tag page' => ['/tag/pvm', 3600],
+	'a developer page' => ['/developers/mr-sableye', 3600],
 	'a preview image' => ['/og/quest-helper.png', 86400],
 ]);
 
@@ -387,11 +387,11 @@ test('a page the ssr server rendered is kept, also when it is replayed', functio
 	$first = $this->get('/plugin/quest-helper')->assertSuccessful()->assertHeader('X-Cache', 'MISS');
 
 	expect($first->getContent())->toContain('</script><div data-server-rendered="true" id="app">')
-		->and(edgeCacheHeaderValues($first))->toBe([edgeCacheKeepHeader(86400)]);
+		->and(edgeCacheHeaderValues($first))->toBe([edgeCacheKeepHeader(3600)]);
 
 	$replay = $this->get('/plugin/quest-helper')->assertSuccessful()->assertHeader('X-Cache', 'HIT');
 
-	expect(edgeCacheHeaderValues($replay))->toBe([edgeCacheKeepHeader(86400)]);
+	expect(edgeCacheHeaderValues($replay))->toBe([edgeCacheKeepHeader(3600)]);
 });
 
 test('the server render mark only counts on the root element', function (): void {
@@ -442,7 +442,7 @@ test('a page built while the api was unavailable is not kept until the memory ru
 
 	$healthy = $this->get('/plugin/quest-helper')->assertSuccessful();
 
-	expect(edgeCacheHeaderValues($healthy))->toBe([edgeCacheKeepHeader(86400)]);
+	expect(edgeCacheHeaderValues($healthy))->toBe([edgeCacheKeepHeader(3600)]);
 });
 
 test('a healthy replayed page keeps its header', function (): void {

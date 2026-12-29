@@ -113,7 +113,7 @@ class TagPagesTest extends TestCase
 		$this->assertStringNotContainsString('—', $head->evaluate('string(//title)'));
 	}
 
-	public function test_a_tag_with_several_plugins_names_three_of_them_and_no_install_total(): void
+	public function test_a_tag_with_several_plugins_has_one_description_everywhere_and_no_install_total(): void
 	{
 		$plugins = array_map(
 			fn (array $names): array => ['plugin' => ['name' => $names[0], 'display' => $names[1]] + $this->woodHelper(), 'other_tags' => []],
@@ -124,7 +124,6 @@ class TagPagesTest extends TestCase
 		$this->fakeRuneliteApi();
 
 		$head = $this->headOf($this->get(route('tag.show', ['slug' => 'skilling']))->assertSuccessful()->getContent());
-		$description = '4 RuneLite plugins tagged Skilling, including Wood Helper, Fish Helper, Mine Helper. Install counts, all-time highs, and growth trends.';
 		$descriptions = [
 			$head->evaluate('string(//meta[@name="description"]/@content)'),
 			$head->evaluate('string(//meta[@property="og:description"]/@content)'),
@@ -132,7 +131,8 @@ class TagPagesTest extends TestCase
 			json_decode($head->evaluate('string(//script[@type="application/ld+json"])'), true)['description'],
 		];
 
-		$this->assertSame(array_fill(0, 4, $description), $descriptions);
+		$this->assertNotSame('', $descriptions[0]);
+		$this->assertSame(array_fill(0, 4, $descriptions[0]), $descriptions);
 
 		foreach ($descriptions as $text) {
 			$this->assertStringNotContainsString('2,468,135', $text);

@@ -69,20 +69,20 @@ const currentPath = computed(() => new URL(page.url, 'http://x').pathname);
 
 @media (width < 40rem) {
 	.plugin-tabs {
-		@apply block overflow-visible p-0;
+		@apply -mx-(--page-edge) block overflow-visible p-0;
 	}
 
 	.plugin-tabs__tab {
 		@apply relative inline-flex items-center;
 		min-height: 1.875rem;
-		margin-block: 0.4375rem;
+		margin-block: calc(0.4375rem + var(--scroll-row-touch-shift, 0rem)) calc(0.4375rem - var(--scroll-row-touch-shift, 0rem));
 		border-width: 0;
 	}
 
 	.plugin-tabs__tab::after {
 		@apply absolute;
 		content: '';
-		inset: -0.4375rem 0;
+		inset: calc(-0.4375rem - var(--scroll-row-touch-shift, 0rem)) 0 calc(var(--scroll-row-touch-shift, 0rem) - 0.4375rem);
 	}
 
 	.plugin-tabs__tab--inactive,

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { show as pluginShow } from '@/actions/App/Http/Controllers/PluginController';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { Developer, DeveloperInactivePlugin, DeveloperPluginEntry, Plugin } from '@/types';
-import { formatDate, formatNumber, formatRemovalDate } from '@/utils/formatting';
+import { formatDate, formatNumber, formatPluginAllTimeHigh, formatPluginInstalls, formatRemovalDate, isNewAllTimeHigh, isNewPlugin } from '@/utils/formatting';
 
 defineOptions({ layout: AppLayout });
 
@@ -12,6 +12,8 @@ const props = defineProps<{
 	developer: Developer;
 	inactivePlugins: DeveloperInactivePlugin[];
 }>();
+
+const page = usePage();
 
 const sortedPlugins = computed((): DeveloperPluginEntry[] => {
 	return [...(props.developer.plugins ?? [])].sort(
@@ -147,11 +149,17 @@ function inactiveStatus(entry: DeveloperInactivePlugin): string {
 									</span>
 								</div>
 							</td>
-							<td class="developer-profile__cell developer-profile__cell--numeric">
-								{{ formatNumber(entry.plugin.current_installs) }}
+							<td
+								class="developer-profile__cell developer-profile__cell--numeric"
+								:class="{ 'developer-profile__cell--new': isNewPlugin(entry.plugin, page.props.serverTime) }"
+							>
+								{{ formatPluginInstalls(entry.plugin, page.props.serverTime) }}
 							</td>
-							<td class="developer-profile__cell developer-profile__cell--numeric developer-profile__cell--muted">
-								{{ formatNumber(entry.plugin.all_time_high) }}
+							<td
+								class="developer-profile__cell developer-profile__cell--numeric developer-profile__cell--muted"
+								:class="{ 'developer-profile__cell--new': isNewAllTimeHigh(entry.plugin, page.props.serverTime) }"
+							>
+								{{ formatPluginAllTimeHigh(entry.plugin, page.props.serverTime) }}
 							</td>
 							<td class="developer-profile__cell developer-profile__cell--numeric developer-profile__cell--muted" :class="{ 'developer-profile__cell--missing': !entry.contributing_since }">
 								{{ formatDateOrDash(entry.contributing_since) }}
@@ -386,6 +394,10 @@ function inactiveStatus(entry: DeveloperInactivePlugin): string {
 	@apply font-normal text-gray-400;
 }
 
+.developer-profile__cell--new {
+	@apply font-medium text-gray-200;
+}
+
 .developer-profile__cell--action {
 	@apply text-right;
 	width: 1%;
@@ -422,8 +434,29 @@ function inactiveStatus(entry: DeveloperInactivePlugin): string {
 }
 
 @media (width < 40rem) {
+	.developer-profile {
+		@apply gap-2 px-(--page-edge) py-2;
+	}
+
+	.developer-profile__hero,
+	.developer-profile__card {
+		@apply -mx-(--page-edge) gap-2 px-(--page-edge) py-3;
+	}
+
+	.developer-profile__card {
+		@apply pb-0;
+	}
+
+	.developer-profile__figures {
+		@apply gap-y-2;
+	}
+
+	.developer-profile__facts {
+		@apply gap-2 pt-2;
+	}
+
 	.developer-profile__table-wrapper {
-		@apply overflow-visible;
+		@apply -mx-(--page-edge) overflow-visible;
 	}
 
 	.developer-profile__table-head {
@@ -436,7 +469,7 @@ function inactiveStatus(entry: DeveloperInactivePlugin): string {
 	}
 
 	.developer-profile__row {
-		@apply relative grid min-h-16 items-start gap-x-3 gap-y-0.5 py-3 pr-9 pl-4;
+		@apply relative grid min-h-16 items-start gap-x-3 gap-y-0.5 py-3 pr-(--page-chevron-room) pl-(--page-edge);
 		grid-template-columns: minmax(0, 1fr) auto;
 		border-bottom: 1px solid #2e2e2e;
 	}
@@ -475,7 +508,7 @@ function inactiveStatus(entry: DeveloperInactivePlugin): string {
 	}
 
 	.developer-profile__plugin-name::before {
-		@apply absolute top-1/2 right-4 size-2;
+		@apply absolute top-1/2 right-(--page-chevron) size-2;
 		content: '';
 		border-top: 2px solid #737373;
 		border-right: 2px solid #737373;
@@ -502,7 +535,7 @@ function inactiveStatus(entry: DeveloperInactivePlugin): string {
 		grid-row: 1;
 	}
 
-	.developer-profile__cell--numeric:not(.developer-profile__cell--muted)::before {
+	.developer-profile__cell--numeric:not(.developer-profile__cell--muted):not(.developer-profile__cell--new)::before {
 		@apply bg-gray-400;
 		content: '';
 		display: inline-block;
@@ -538,7 +571,8 @@ function inactiveStatus(entry: DeveloperInactivePlugin): string {
 	}
 
 	.developer-profile__cell--action,
-	.developer-profile__cell--missing {
+	.developer-profile__cell--missing,
+	.developer-profile__cell--muted.developer-profile__cell--new {
 		display: none;
 	}
 

@@ -74,6 +74,43 @@ export function formatNumber(value: number): string {
 	return value.toLocaleString('en-US');
 }
 
+const NEW_PLUGIN_MILLISECONDS = 7 * DAY_MILLISECONDS;
+
+export interface PluginInstallCount {
+	current_installs: number;
+	created_on?: string | null;
+	removal_reason?: string | null;
+	removal_group?: string | null;
+}
+
+function isRemovedPlugin(plugin: PluginInstallCount): boolean {
+	return plugin.removal_reason !== undefined || plugin.removal_group !== undefined;
+}
+
+export function isNewPlugin(plugin: PluginInstallCount, serverTime: string): boolean {
+	if (plugin.current_installs !== 0 || !plugin.created_on || isRemovedPlugin(plugin)) {
+		return false;
+	}
+
+	return new Date(serverTime).getTime() - new Date(plugin.created_on).getTime() < NEW_PLUGIN_MILLISECONDS;
+}
+
+export function formatPluginInstalls(plugin: PluginInstallCount, serverTime: string): string {
+	return isNewPlugin(plugin, serverTime) ? 'New' : formatNumber(plugin.current_installs);
+}
+
+export interface PluginAllTimeHigh extends PluginInstallCount {
+	all_time_high: number;
+}
+
+export function isNewAllTimeHigh(plugin: PluginAllTimeHigh, serverTime: string): boolean {
+	return plugin.all_time_high === 0 && isNewPlugin(plugin, serverTime);
+}
+
+export function formatPluginAllTimeHigh(plugin: PluginAllTimeHigh, serverTime: string): string {
+	return isNewAllTimeHigh(plugin, serverTime) ? 'New' : formatNumber(plugin.all_time_high);
+}
+
 /** Signs and rounds an API percentage (already 0..100 scaled), e.g. 41432.11 → "+41,432%". */
 export function formatSignedPercent(percent: number): string {
 	const body =

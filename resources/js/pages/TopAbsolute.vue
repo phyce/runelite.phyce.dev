@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { topAbsolute } from '@/actions/App/Http/Controllers/MetricsController';
 import { show } from '@/actions/App/Http/Controllers/PluginController';
@@ -8,7 +8,7 @@ import ScrollRow from '@/components/ScrollRow.vue';
 import SectionHeader from '@/components/SectionHeader.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { GrowthEntry } from '@/types';
-import { formatNumber } from '@/utils/formatting';
+import { formatNumber, formatPluginInstalls, isNewPlugin } from '@/utils/formatting';
 import { PLUGIN_PERIODS } from '@/utils/periods';
 import { PERIOD_CACHE_TAG } from '@/utils/prefetch';
 import { visitTableLink } from '@/utils/tableLinks';
@@ -19,6 +19,8 @@ const props = defineProps<{
 	entries: GrowthEntry[] | null;
 	period: string;
 }>();
+
+const page = usePage();
 
 const currentPeriod = ref(props.period);
 
@@ -114,7 +116,10 @@ const rows = computed((): GrowthEntry[] => props.entries ?? []);
 						</td>
 						<td class="top-absolute__cell top-absolute__cell--installs">
 							<div class="top-absolute__installs">
-								<span class="top-absolute__installs-total">{{ formatNumber(entry.plugin.current_installs) }}</span>
+								<span
+									class="top-absolute__installs-total"
+									:class="{ 'top-absolute__installs-total--new': isNewPlugin(entry.plugin, page.props.serverTime) }"
+								>{{ formatPluginInstalls(entry.plugin, page.props.serverTime) }}</span>
 								<span class="top-absolute__installs-gain">+{{ formatNumber(entry.absolute_growth) }}</span>
 							</div>
 						</td>
@@ -316,8 +321,16 @@ const rows = computed((): GrowthEntry[] => props.entries ?? []);
 	@apply sr-only;
 }
 @media (width < 40rem) {
+	.top-absolute {
+		@apply gap-2 px-(--page-edge);
+	}
+
+	.top-absolute__empty {
+		@apply p-3;
+	}
+
 	.top-absolute__periods {
-		@apply -mx-4 block;
+		@apply -mx-(--page-edge) block;
 	}
 
 	.top-absolute__period-button {
@@ -343,7 +356,7 @@ const rows = computed((): GrowthEntry[] => props.entries ?? []);
 	}
 
 	.top-absolute__wrapper {
-		@apply overflow-visible;
+		@apply -mx-(--page-edge) overflow-visible;
 	}
 
 	.top-absolute__head {
@@ -356,7 +369,7 @@ const rows = computed((): GrowthEntry[] => props.entries ?? []);
 	}
 
 	.top-absolute__row {
-		@apply relative grid min-h-16 items-start gap-x-3 py-3 pr-9 pl-3;
+		@apply relative grid min-h-16 items-start gap-x-3 py-3 pr-(--page-chevron-room) pl-(--page-edge);
 		grid-template-columns: auto minmax(0, 1fr) auto;
 		border-bottom: 1px solid #2e2e2e;
 	}
@@ -419,7 +432,7 @@ const rows = computed((): GrowthEntry[] => props.entries ?? []);
 		@apply text-base;
 	}
 
-	.top-absolute__installs-total::before {
+	.top-absolute__installs-total:not(.top-absolute__installs-total--new)::before {
 		@apply bg-gray-400;
 		content: '';
 		display: inline-block;
@@ -446,7 +459,7 @@ const rows = computed((): GrowthEntry[] => props.entries ?? []);
 	}
 
 	.top-absolute__statistics-link::after {
-		@apply absolute top-1/2 right-4 size-2;
+		@apply absolute top-1/2 right-(--page-chevron) size-2;
 		content: '';
 		border-top: 2px solid #737373;
 		border-right: 2px solid #737373;

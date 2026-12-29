@@ -59,11 +59,8 @@ const shape = computed(() => {
 		frame.value,
 		props.players ?? [],
 		props.flags.map((flag) => flag.day),
-		compact.value,
 	);
 });
-
-const startYear = computed(() => formatDay(props.from).slice(0, 4));
 
 const windowBox = computed(() => {
 	const current = frame.value;
@@ -266,16 +263,16 @@ onBeforeUnmount(() => {
 						:y2="frame.bottom + (tick.year ? 7 : 3)"
 					/>
 					<line v-if="tick.year" class="history-chart__year-line" :x1="tick.x.toFixed(1)" :x2="tick.x.toFixed(1)" :y1="frame.top" :y2="frame.bottom" />
-					<text
-						v-if="tick.label"
-						:class="tick.year ? 'history-chart__tick-label history-chart__tick-label--year' : 'history-chart__tick-label'"
-						:x="(tick.x + (tick.year ? 4 : 3)).toFixed(1)"
-						:y="frame.bottom + 14"
-					>
-						{{ tick.label }}
-					</text>
 				</template>
-				<text class="history-chart__tick-label history-chart__tick-label--year" :x="frame.left + 2" :y="frame.bottom + 14">{{ startYear }}</text>
+				<text
+					v-for="label in shape.labels"
+					:key="`label-${label.x}`"
+					:class="label.year ? 'history-chart__tick-label history-chart__tick-label--year' : 'history-chart__tick-label'"
+					:x="label.x.toFixed(1)"
+					:y="frame.bottom + 14"
+				>
+					{{ label.text }}
+				</text>
 				<path class="history-chart__area" :d="shape.area" />
 				<path class="history-chart__players" :d="shape.players" />
 				<template v-for="(x, index) in shape.flags" :key="`flag-${index}`">
@@ -494,7 +491,7 @@ onBeforeUnmount(() => {
 
 @media (width < 40rem) {
 	.history-chart {
-		@apply px-3;
+		@apply p-3;
 	}
 
 	.history-chart__plot {

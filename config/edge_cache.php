@@ -8,15 +8,12 @@ return [
 	'max_age' => [
 		'default' => 3600,
 		'routes' => [
-			'plugin.show' => 86400,
-			'tag.show' => 86400,
-			'developers.show' => 86400,
 			'og.image' => 86400,
 			'sitemap' => 3600,
 		],
 	],
 
-	'stale_while_revalidate' => 86400,
+	'stale_while_revalidate' => 1800,
 
-	'stale_if_error' => 604800,
+	'stale_if_error' => 172800,
 ];

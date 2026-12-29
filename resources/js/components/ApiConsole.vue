@@ -589,6 +589,22 @@ onBeforeUnmount(() => {
 }
 
 @media (width < 40rem) {
+	.api-console {
+		@apply gap-2 p-3;
+	}
+
+	.api-console__form,
+	.api-console__fields,
+	.api-console__actions,
+	.api-console__result {
+		@apply gap-2;
+	}
+
+	.api-console__meta-item,
+	.api-console__notice {
+		@apply p-3;
+	}
+
 	.api-console__request {
 		order: -1;
 	}
@@ -602,7 +618,7 @@ onBeforeUnmount(() => {
 	}
 
 	.api-console__request-row {
-		@apply gap-y-2.5;
+		@apply gap-y-2.5 p-3;
 	}
 
 	.api-console__request-value {

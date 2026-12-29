@@ -44,6 +44,7 @@ class HandleInertiaRequests extends Middleware
 			'name' => config('app.name'),
 			'apiUrl' => rtrim(config('services.runelite_api.client_url'), '/'),
 			'appUrl' => config('app.url'),
+			'serverTime' => fn (): string => now()->toIso8601ZuluString(),
 			'title' => fn (): string => (string) SEOMeta::getTitle(),
 			...($request->inertia() ? ['seoTags' => fn (): string => $this->seoTags()] : []),
 		];

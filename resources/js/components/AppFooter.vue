@@ -82,6 +82,10 @@
 }
 
 @media (width < 40rem) {
+	.app-footer {
+		@apply px-(--page-edge);
+	}
+
 	.app-footer__social {
 		@apply min-h-11 min-w-11;
 	}

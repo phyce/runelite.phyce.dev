@@ -462,6 +462,14 @@ function selectGroup(key: string): void {
 }
 
 @media (width < 40rem) {
+	.archive {
+		@apply gap-2 px-(--page-edge) pb-0;
+	}
+
+	.archive__empty {
+		@apply p-3;
+	}
+
 	.archive__filters {
 		display: none;
 	}
@@ -483,7 +491,7 @@ function selectGroup(key: string): void {
 	}
 
 	.archive__wrapper {
-		@apply overflow-visible;
+		@apply -mx-(--page-edge) overflow-visible;
 	}
 
 	.archive__table {
@@ -501,7 +509,7 @@ function selectGroup(key: string): void {
 	}
 
 	.archive__row {
-		@apply relative flex min-h-16 flex-wrap items-baseline gap-x-3 gap-y-0.5 py-3 pr-9 pl-4;
+		@apply relative flex min-h-16 flex-wrap items-baseline gap-x-3 gap-y-0.5 py-3 pr-(--page-chevron-room) pl-(--page-edge);
 		border-bottom: 1px solid #2e2e2e;
 	}
 
@@ -537,7 +545,7 @@ function selectGroup(key: string): void {
 	}
 
 	.archive__plugin-name::before {
-		@apply absolute top-1/2 right-4 size-2;
+		@apply absolute top-1/2 right-(--page-chevron) size-2;
 		content: '';
 		border-top: 2px solid #737373;
 		border-right: 2px solid #737373;

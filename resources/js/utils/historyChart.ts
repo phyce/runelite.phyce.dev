@@ -15,12 +15,18 @@ export interface ChartFrame {
 
 export interface ChartTick {
 	x: number;
-	label: string | null;
+	year: boolean;
+}
+
+export interface ChartLabel {
+	x: number;
+	text: string;
 	year: boolean;
 }
 
 export interface HistoryChartShape {
 	ticks: ChartTick[];
+	labels: ChartLabel[];
 	area: string;
 	players: string;
 	flags: number[];
@@ -31,6 +37,19 @@ const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'S
 const PLOT_INSET = 4;
 const PLOT_TOP = 14;
 const PLOT_AXIS = 20;
+
+const YEAR_LABEL_WIDTH = 30;
+const QUARTER_LABEL_WIDTH = 18;
+const YEAR_LABEL_OFFSET = 4;
+const QUARTER_LABEL_OFFSET = 3;
+const START_LABEL_OFFSET = 2;
+const LABEL_GAP = 6;
+
+interface MonthStart {
+	day: number;
+	year: number;
+	month: number;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -142,8 +161,8 @@ function segments(series: readonly DayValue[]): DayValue[][] {
 	return runs;
 }
 
-function monthTicks(frame: ChartFrame, compact: boolean): ChartTick[] {
-	const ticks: ChartTick[] = [];
+function monthStarts(frame: ChartFrame): MonthStart[] {
+	const starts: MonthStart[] = [];
 	const start = new Date(frame.from * DAY_MILLISECONDS);
 	let year = start.getUTCFullYear();
 	let month = start.getUTCMonth() + 1;
@@ -160,23 +179,65 @@ function monthTicks(frame: ChartFrame, compact: boolean): ChartTick[] {
 			break;
 		}
 
-		const isYear = month === 0;
-		ticks.push({
-			x: chartX(frame, day),
-			label: isYear ? String(year) : !compact && month % 3 === 0 ? SHORT_MONTHS[month] : null,
-			year: isYear,
-		});
+		starts.push({ day, year, month });
 		month++;
 	}
 
-	return ticks;
+	return starts;
+}
+
+function monthTicks(frame: ChartFrame): ChartTick[] {
+	return monthStarts(frame).map((start) => ({ x: chartX(frame, start.day), year: start.month === 0 }));
+}
+
+function monthLabel(frame: ChartFrame, start: MonthStart): ChartLabel {
+	const isYear = start.month === 0;
+
+	return {
+		x: chartX(frame, start.day) + (isYear ? YEAR_LABEL_OFFSET : QUARTER_LABEL_OFFSET),
+		text: isYear ? String(start.year) : SHORT_MONTHS[start.month],
+		year: isYear,
+	};
+}
+
+function labelWidth(label: ChartLabel): number {
+	return label.year ? YEAR_LABEL_WIDTH : QUARTER_LABEL_WIDTH;
+}
+
+function hasRoom(before: ChartLabel | undefined, after: ChartLabel): boolean {
+	return before === undefined || after.x - (before.x + labelWidth(before)) >= LABEL_GAP;
+}
+
+function everyLabelHasRoom(labels: readonly ChartLabel[]): boolean {
+	return labels.every((label, index) => hasRoom(labels[index - 1], label));
+}
+
+export function chartLabels(frame: ChartFrame): ChartLabel[] {
+	const starts = monthStarts(frame);
+	const years = starts.filter((start) => start.month === 0).map((start) => monthLabel(frame, start));
+	const quarters = starts.filter((start) => start.month % 3 === 0).map((start) => monthLabel(frame, start));
+	const startLabel: ChartLabel = {
+		x: frame.left + START_LABEL_OFFSET,
+		text: String(new Date(frame.from * DAY_MILLISECONDS).getUTCFullYear()),
+		year: true,
+	};
+	const startHasRoom = years.length === 0 || hasRoom(startLabel, years[0]);
+	const candidates = [...(startHasRoom ? [startLabel] : []), ...(everyLabelHasRoom(quarters) ? quarters : years)];
+	const labels: ChartLabel[] = [];
+
+	for (const label of candidates) {
+		if (label.x + labelWidth(label) <= frame.width && hasRoom(labels[labels.length - 1], label)) {
+			labels.push(label);
+		}
+	}
+
+	return labels;
 }
 
 export function historyChartShape(
 	frame: ChartFrame,
 	players: readonly DayValue[],
 	flagDays: readonly number[],
-	compact: boolean,
 ): HistoryChartShape {
 	const shownPlayers = inFrame(players, frame);
 	const plotHeight = frame.bottom - frame.top;
@@ -201,7 +262,8 @@ export function historyChartShape(
 	}
 
 	return {
-		ticks: monthTicks(frame, compact),
+		ticks: monthTicks(frame),
+		labels: chartLabels(frame),
 		area,
 		players: playersPath,
 		flags: flagDays.filter((day) => day >= frame.from && day < frame.to).map((day) => chartX(frame, day)),

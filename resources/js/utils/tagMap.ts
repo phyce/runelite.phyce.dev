@@ -1,3 +1,4 @@
+import type { PluginInstallCount } from '@/utils/formatting';
 
 export type SizeMetric = 'plugin_count' | 'total_installs';
 
@@ -36,6 +37,7 @@ export interface MapPlugin {
 	name: string;
 	label: string;
 	installs: number;
+	source: PluginInstallCount;
 }
 
 export interface PackedCircle {

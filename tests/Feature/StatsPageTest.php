@@ -51,6 +51,20 @@ function statsPullRequestDays(string $from, int $count, Closure $pullRequests, ?
 	return $rows;
 }
 
+function statsRemovalAgeColumns(): array
+{
+	return [...statsPullRequestColumns(), 'median_days_before_removal'];
+}
+
+function statsRemovalAgeDays(string $from, int $count, Closure $daysBeforeRemoval): array
+{
+	return array_map(
+		fn (array $row, int $index): array => [...$row, $daysBeforeRemoval($index)],
+		statsPullRequestDays($from, $count, fn (int $index): array => [17000 + $index, 2800]),
+		range(0, $count - 1),
+	);
+}
+
 function statsJsonLd(TestResponse $response): array
 {
 	return json_decode(statsHead($response)->evaluate('string(//script[@type="application/ld+json"])'), true);
@@ -534,7 +548,7 @@ test('pull requests merged comes after developers when its column has numbers, a
 			'key' => 'prs-merged',
 			'column' => 'prs_merged',
 			'label' => 'Pull requests merged',
-			'description' => 'Pull requests merged into the Plugin Hub since it opened in December 2019.',
+			'description' => 'Pull requests merged into the plugin hub repo since December 2019.',
 			'unit' => 'pull requests',
 			'unitOne' => 'pull request',
 			'noun' => null,
@@ -661,6 +675,79 @@ test('a malformed value in a pull request column is dropped like any other', fun
 		->and($merged['latest']['value'])->toBe(17009)
 		->and($merged['sparkline'][4])->toBe(['2026-09-05', null])
 		->and(array_column($merged['sparkline'], 1))->toBe([17000, 17001, 17002, 17003, null, 17005, 17006, 17007, 17008, 17009]);
+});
+
+test('the time before removal comes right after removals with its daily values when its column has numbers', function (): void {
+	$rows = statsRemovalAgeDays('2026-09-01', 35, fn (int $index): int => 600 + $index);
+
+	fakeStatsApi(statsPayload($rows, ['columns' => statsRemovalAgeColumns()]));
+
+	$response = $this->get('/stats')
+		->assertSuccessful()
+		->assertInertia(fn ($page) => $page->component('Stats')->has('metrics', 13));
+	$keys = array_column($response->inertiaProps('metrics'), 'key');
+	$removalAge = statsMetric($response, 'removal-age');
+
+	expect($keys)->toBe(['plugins', 'installs', 'median', 'average', 'over-1k', 'over-10k', 'over-100k', 'releases', 'removals', 'removal-age', 'plugin-updates', 'developers', 'prs-merged'])
+		->and($removalAge)->toMatchArray([
+			'column' => 'median_days_before_removal',
+			'unit' => 'days',
+			'unitOne' => 'day',
+			'noun' => null,
+			'nounOne' => null,
+			'weekly' => false,
+			'firstDay' => '2026-09-01',
+			'gaps' => [],
+			'latest' => ['value' => 634, 'from' => '2026-10-05', 'to' => '2026-10-05'],
+		])
+		->and($removalAge['sparkline'])->toHaveCount(35)
+		->and($removalAge['sparkline'][0])->toBe(['2026-09-01', 600])
+		->and($removalAge['sparkline'][34])->toBe(['2026-10-05', 634])
+		->and(statsMetric($response, 'removals')['latest']['value'])->toBe(7);
+});
+
+test('the time before removal is left out without an error when the file has no such column or no number in it', function (array $columns, ?int $daysBeforeRemoval): void {
+	$rows = statsRemovalAgeDays('2026-09-01', 35, fn (): ?int => $daysBeforeRemoval);
+
+	if (! in_array('median_days_before_removal', $columns, true)) {
+		$rows = array_map(fn (array $row): array => array_slice($row, 0, -1), $rows);
+	}
+
+	fakeStatsApi(statsPayload($rows, ['columns' => $columns]));
+
+	$response = $this->get('/stats')
+		->assertSuccessful()
+		->assertInertia(fn ($page) => $page->component('Stats')->has('metrics', 12));
+
+	expect(array_column($response->inertiaProps('metrics'), 'key'))->toBe([...STATS_METRIC_KEYS, ...STATS_PULL_REQUEST_KEYS])
+		->and(array_column($response->inertiaProps('metrics'), 'column'))->not->toContain('median_days_before_removal')
+		->and(statsJsonLd($response)['variableMeasured'])->toBe([...STATS_METRIC_LABELS, ...STATS_PULL_REQUEST_LABELS])
+		->and(statsMetric($response, 'removals')['latest']['value'])->toBe(7);
+})->with([
+	'the column is missing' => [statsPullRequestColumns(), null],
+	'the column is null on every row' => [statsRemovalAgeColumns(), null],
+]);
+
+test('a time before removal column that starts with nulls is shown from its first number and thinned like the pull request column', function (): void {
+	$count = 897;
+	$rows = statsRemovalAgeDays('2024-04-19', $count, fn (int $index): ?int => $index < 300 ? null : 20 + $index);
+
+	fakeStatsApi(statsPayload($rows, ['columns' => statsRemovalAgeColumns()]));
+
+	$response = $this->get('/stats')->assertSuccessful();
+	$removalAge = statsMetric($response, 'removal-age');
+	$expected = array_map(fn (int $step): int => 320 + (int) round($step * 596 / 59), range(0, 59));
+	$lastDay = $rows[$count - 1][0];
+
+	expect($removalAge['firstDay'])->toBe($rows[300][0])
+		->and($removalAge['gaps'])->toBe([])
+		->and($removalAge['latest'])->toBe(['value' => 20 + $count - 1, 'from' => $lastDay, 'to' => $lastDay])
+		->and($removalAge['sparkline'])->toHaveCount(60)
+		->and($removalAge['sparkline'][0])->toBe([$rows[300][0], 320])
+		->and($removalAge['sparkline'][59])->toBe([$lastDay, 20 + $count - 1])
+		->and(array_column($removalAge['sparkline'], 1))->toBe($expected)
+		->and(array_column($removalAge['sparkline'], 1))->not->toContain(null)
+		->and(statsJsonLd($response)['temporalCoverage'])->toBe('2024-04-19/'.$lastDay);
 });
 
 test('the other measures keep their card when their column is there but holds no number', function (): void {

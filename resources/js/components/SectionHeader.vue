@@ -68,7 +68,8 @@ defineProps<{
 
 @media (width < 40rem) {
 	.section-header {
-		grid-template-rows: minmax(3.5rem, auto) auto auto;
+		grid-template-rows: auto auto auto;
+		margin-bottom: -0.4375rem;
 	}
 
 	.section-header__title {
@@ -80,15 +81,20 @@ defineProps<{
 	}
 
 	.section-header__tabs {
-		@apply mt-3;
+		margin-top: 0.0625rem;
 	}
 
 	.section-header__controls {
 		@apply self-end;
 	}
 
+	.section-header--wide-controls .section-header__tabs {
+		margin-top: -0.3125rem;
+		--scroll-row-touch-shift: 0.375rem;
+	}
+
 	.section-header--wide-controls .section-header__controls {
-		@apply mt-3;
+		margin-top: 0;
 	}
 }
 </style>

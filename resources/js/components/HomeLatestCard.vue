@@ -147,4 +147,10 @@ function isLink(url: string | null | undefined): url is string {
 .home-latest-card__reason {
 	@apply text-xs text-gray-400;
 }
+
+@media (width < 40rem) {
+	.home-latest-card {
+		@apply p-3;
+	}
+}
 </style>

@@ -140,4 +140,26 @@ function onToggle(key: string, event: Event): void {
 		transition: none;
 	}
 }
+
+@media (width < 40rem) {
+	.api-list {
+		@apply -mt-1 gap-1;
+	}
+
+	.api-list__summary {
+		@apply px-0;
+	}
+
+	.api-list__chevron {
+		margin-right: -0.3333rem;
+	}
+
+	.api-list__found-group {
+		@apply gap-0;
+	}
+
+	.api-list__found-label {
+		@apply px-0;
+	}
+}
 </style>

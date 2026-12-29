@@ -150,17 +150,15 @@ class TagController extends Controller
 
 		$label = Str::title($tag['name']);
 		$count = $tag['plugin_count'] ?? count($tag['plugins'] ?? []);
-		$topNames = array_map(
-			fn (array $entry): string => $entry['plugin']['display'] ?? $entry['plugin']['name'],
-			array_slice($tag['plugins'] ?? [], 0, 3),
-		);
+		$firstPlugin = $tag['plugins'][0]['plugin'] ?? null;
+		$firstName = $firstPlugin === null ? null : ($firstPlugin['display'] ?? $firstPlugin['name']);
 
 		$heading = "{$label} Plugins";
 		$title = "{$heading} | RuneLite Plugin Stats";
 		$description = match (true) {
-			$topNames === [] => "Install stats for RuneLite plugins tagged {$label}. Install counts, all-time highs, and growth trends.",
-			$count === 1 => "{$topNames[0]} is the only RuneLite plugin tagged {$label}. See its install count, all-time high, and growth trend.",
-			default => "{$count} RuneLite plugins tagged {$label}, including ".implode(', ', $topNames).'. Install counts, all-time highs, and growth trends.',
+			$firstName === null => "Install stats for RuneLite plugins tagged {$label}. Install counts, all-time highs, and growth trends.",
+			$count === 1 => "{$firstName} is the only RuneLite plugin tagged {$label}. See its install count, all-time high, and growth trend.",
+			default => number_format($count)." RuneLite plugins tagged {$label}. Install counts, all-time highs, and growth trends.",
 		};
 
 		$this->applyPageMeta($title, $description, route('tag.show', $slug));

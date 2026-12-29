@@ -17,7 +17,7 @@ class StatsController extends Controller
 			'key' => 'plugins',
 			'column' => 'plugins',
 			'label' => 'Plugins listed',
-			'description' => 'How many plugins the Plugin Hub listed each day.',
+			'description' => 'How many active plugins the plugin hub repo contains.',
 			'unit' => 'plugins',
 			'unitOne' => 'plugin',
 			'noun' => null,
@@ -28,7 +28,7 @@ class StatsController extends Controller
 			'key' => 'installs',
 			'column' => 'installs',
 			'label' => 'Total installs',
-			'description' => 'The installs of every listed plugin added together.',
+			'description' => 'Total collective install count for all plugins.',
 			'unit' => 'installs',
 			'unitOne' => 'install',
 			'noun' => null,
@@ -113,6 +113,17 @@ class StatsController extends Controller
 			'weekly' => true,
 		],
 		[
+			'key' => 'removal-age',
+			'column' => 'median_days_before_removal',
+			'label' => 'Time before removal',
+			'description' => 'How long on average does the plugin last on the plugin hub before getting removed?',
+			'unit' => 'days',
+			'unitOne' => 'day',
+			'noun' => null,
+			'nounOne' => null,
+			'weekly' => false,
+		],
+		[
 			'key' => 'plugin-updates',
 			'column' => 'plugin_updates',
 			'label' => 'Plugin updates past week',
@@ -127,7 +138,7 @@ class StatsController extends Controller
 			'key' => 'developers',
 			'column' => 'developers',
 			'label' => 'Developers',
-			'description' => 'Developers with at least one listed plugin, counted from each plugin\'s current author field.',
+			'description' => 'Developers that have created or contributed to a plugin.',
 			'unit' => 'developers',
 			'unitOne' => 'developer',
 			'noun' => null,
@@ -138,7 +149,7 @@ class StatsController extends Controller
 			'key' => 'prs-merged',
 			'column' => 'prs_merged',
 			'label' => 'Pull requests merged',
-			'description' => 'Pull requests merged into the Plugin Hub since it opened in December 2019.',
+			'description' => 'Pull requests merged into the plugin hub repo since December 2019.',
 			'unit' => 'pull requests',
 			'unitOne' => 'pull request',
 			'noun' => null,
@@ -147,7 +158,7 @@ class StatsController extends Controller
 		],
 	];
 
-	private const SHOWN_ONLY_WITH_NUMBERS = ['prs-merged'];
+	private const SHOWN_ONLY_WITH_NUMBERS = ['prs-merged', 'removal-age'];
 
 	private const SPARKLINE_POINTS = 60;
 

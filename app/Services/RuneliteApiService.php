@@ -60,9 +60,10 @@ class RuneliteApiService
 	public function getClientPlugins(array $parameters = []): array
 	{
 		$keep = array_flip(self::CLIENT_PLUGIN_FIELDS);
+		$keepWithReleaseTime = $keep + ['created_on' => true];
 
 		return array_map(
-			fn (array $plugin): array => array_intersect_key($plugin, $keep),
+			fn (array $plugin): array => array_intersect_key($plugin, ($plugin['current_installs'] ?? null) === 0 ? $keepWithReleaseTime : $keep),
 			$this->getPlugins($parameters),
 		);
 	}
@@ -238,7 +239,85 @@ class RuneliteApiService
 		});
 	}
 
-	public function getPluginDevelopers(string $author): array
+	public function getPluginDevelopers(string $name, string $author): array
+	{
+		return $this->listedPluginDevelopers($name) ?? $this->matchedPluginDevelopers($author);
+	}
+
+	public function getRelatedPlugins(string $name, int $limit = 12): array
+	{
+		try {
+			return $this->cached("plugin/{$name}/related", ['limit' => $limit], 3600, function () use ($name, $limit) {
+				return $this->fetch('plugin/'.rawurlencode($name).'/related', ['limit' => $limit]) ?? [];
+			});
+		} catch (RuneliteApiUnavailableException) {
+			return [];
+		}
+	}
+
+	private function listedPluginDevelopers(string $name): ?array
+	{
+		try {
+			$developers = $this->cached("plugin/{$name}/developers", [], 3600, function () use ($name) {
+				return $this->fetch('plugin/'.rawurlencode($name).'/developers', []);
+			});
+		} catch (RuneliteApiUnavailableException) {
+			return null;
+		}
+
+		if (! $this->isDeveloperList($developers)) {
+			return null;
+		}
+
+		$developersBySlug = $this->developersBySlug();
+
+		return array_map(function (array $developer) use ($developersBySlug): array {
+			$slug = $developer['slug'] ?? null;
+			$indexEntry = $slug === null ? null : ($developersBySlug[$slug] ?? null);
+
+			return [
+				'slug' => $slug,
+				'name' => $developer['name'],
+				'plugin_count' => $indexEntry['plugin_count'] ?? null,
+				'total_installs' => $indexEntry['total_installs'] ?? null,
+				'contributing_since' => $indexEntry['contributing_since'] ?? null,
+			];
+		}, $developers);
+	}
+
+	private function isDeveloperList(mixed $developers): bool
+	{
+		if (! is_array($developers) || ! array_is_list($developers)) {
+			return false;
+		}
+
+		foreach ($developers as $developer) {
+			if (! is_array($developer) || ! is_string($developer['name'] ?? null) || $developer['name'] === '') {
+				return false;
+			}
+
+			$slug = $developer['slug'] ?? null;
+
+			if ($slug !== null && (! is_string($slug) || $slug === '')) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	private function developersBySlug(): array
+	{
+		try {
+			$developers = $this->getDevelopers()['developers'] ?? [];
+		} catch (RuneliteApiUnavailableException) {
+			return [];
+		}
+
+		return array_column($developers, null, 'slug');
+	}
+
+	private function matchedPluginDevelopers(string $author): array
 	{
 		$author = trim($author);
 
@@ -255,17 +334,6 @@ class RuneliteApiService
 			'total_installs' => null,
 			'contributing_since' => null,
 		], $names));
-	}
-
-	public function getRelatedPlugins(string $name, int $limit = 12): array
-	{
-		try {
-			return $this->cached("plugin/{$name}/related", ['limit' => $limit], 3600, function () use ($name, $limit) {
-				return $this->fetch('plugin/'.rawurlencode($name).'/related', ['limit' => $limit]) ?? [];
-			});
-		} catch (RuneliteApiUnavailableException) {
-			return [];
-		}
 	}
 
 	private function matchDeveloper(string $name): ?array

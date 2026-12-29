@@ -96,6 +96,7 @@ import type {
 	TimeSpan,
 	WindowSummary,
 } from '@/utils/installChart';
+import { PHONE_MEDIA_QUERY } from '@/utils/viewport';
 
 type ReadingsLoader = (
 	fromDate: string,
@@ -224,6 +225,10 @@ const FONT_FAMILY = 'Poppins, ui-sans-serif, system-ui, sans-serif';
 const LABEL_FONT = `500 11px ${FONT_FAMILY}`;
 const LABEL_ROW = 22;
 const RIGHT_PADDING = 24;
+const AXIS_ROOM = 18;
+const AXIS_TICK_LENGTH = 8;
+const PHONE_AXIS_ROOM = 7;
+const PHONE_AXIS_TICK_LENGTH = 4;
 const SELECT_THRESHOLD = 5;
 const KEY_GESTURE_MILLISECONDS = 400;
 const MARKER_HOVER_PIXELS = 6;
@@ -266,6 +271,7 @@ let renderFrame = 0;
 let needsUpdate = false;
 let tickLabels = new Map<number, string>();
 let yAxisWidth = 0;
+let rightPadding = RIGHT_PADDING;
 let hatch: CanvasPattern | null = null;
 let markerHits: { x: number; marker: ChartMarker }[] = [];
 let hoverSample: SeriesSample | null = null;
@@ -287,6 +293,7 @@ let aimedAxis: AxisRange | null = null;
 let drawnAxis: AxisRange | null = null;
 let drawnWindow: ChartWindow | null = null;
 let motionQuery: MediaQueryList | null = null;
+let phoneQuery: MediaQueryList | null = null;
 let downloadController: AbortController | null = null;
 
 const series = computed(() =>
@@ -737,13 +744,18 @@ const overviewGeometry = computed(() => {
 	const narrow = width < 600;
 	const handle = narrow ? 44 : 20;
 	const minimumBodyWidth = narrow ? 44 : 16;
-	const compact = right - left < handle + minimumBodyWidth;
+	const endOverhang = Math.max(
+		0,
+		right + handle / 2 - (width + plotInsets.value.right),
+	);
+	const compact =
+		right - left < handle + minimumBodyWidth + endOverhang;
 	let bodyStart: number;
 	let bodyEnd: number;
 
 	if (!compact) {
 		bodyStart = left + handle / 2;
-		bodyEnd = right - handle / 2;
+		bodyEnd = right - handle / 2 - endOverhang;
 	} else {
 		const centre = (left + right) / 2;
 		bodyStart = centre - minimumBodyWidth / 2;
@@ -751,7 +763,7 @@ const overviewGeometry = computed(() => {
 	}
 
 	let startHandle = compact ? bodyStart - handle : left - handle / 2;
-	let endHandle = compact ? bodyEnd : right - handle / 2;
+	let endHandle = bodyEnd;
 	let shift = 0;
 
 	if (startHandle < -plotInsets.value.left) {
@@ -775,6 +787,7 @@ const overviewGeometry = computed(() => {
 		bodyEnd,
 		startHandle,
 		endHandle,
+		endGrip: compact ? handle / 2 : right - endHandle,
 		compact,
 		lensStart: startHandle + handle / 2,
 		lensEnd: endHandle + handle / 2,
@@ -1289,6 +1302,16 @@ function renderNow(time: number): void {
 	}
 }
 
+function onPhone(): boolean {
+	return phoneQuery?.matches ?? false;
+}
+
+function measureRightPadding(canvasBox: HTMLElement | null): number {
+	return onPhone() && canvasBox?.parentElement
+		? canvasBox.offsetWidth - canvasBox.parentElement.offsetWidth
+		: RIGHT_PADDING;
+}
+
 function ensureChart(): boolean {
 	if (chart) {
 		return true;
@@ -1305,6 +1328,7 @@ function ensureChart(): boolean {
 		LinearScale,
 		Filler,
 	);
+	rightPadding = measureRightPadding(canvasBoxRef.value);
 	chart = new Chart<'line', ChartPoint[]>(canvasRef.value, {
 		type: 'line',
 		data: {
@@ -1333,7 +1357,7 @@ function ensureChart(): boolean {
 			layout: {
 				padding: {
 					top: LABEL_ROW,
-					right: RIGHT_PADDING,
+					right: rightPadding,
 					left: 0,
 					bottom: 0,
 				},
@@ -1342,6 +1366,7 @@ function ensureChart(): boolean {
 				x: {
 					type: 'linear',
 					afterBuildTicks: buildTimeTicks,
+					afterFit: fitTimeAxis,
 					ticks: {
 						color: TICK_COLOR,
 						maxRotation: 0,
@@ -1365,7 +1390,12 @@ function ensureChart(): boolean {
 						callback: (value) =>
 							formatAxisTick.value(Number(value)),
 					},
-					grid: { color: GRID_COLOR },
+					grid: {
+						color: GRID_COLOR,
+						tickLength: onPhone()
+							? PHONE_AXIS_TICK_LENGTH
+							: AXIS_TICK_LENGTH,
+					},
 					border: { color: AXIS_COLOR },
 				},
 			},
@@ -1385,6 +1415,13 @@ function destroyChart(): void {
 	aimedAxis = null;
 	drawnAxis = null;
 	drawnWindow = null;
+}
+
+function onPhoneChange(): void {
+	yAxisWidth = 0;
+	hideHover();
+	destroyChart();
+	scheduleRender();
 }
 
 function axisForFrame(time: number): AxisRange | null {
@@ -1460,7 +1497,7 @@ function updateChart(time: number): void {
 function buildTimeTicks(scale: Scale): void {
 	const plotWidth = Math.max(
 		120,
-		scale.chart.width - yAxisWidth - RIGHT_PADDING,
+		scale.chart.width - yAxisWidth - rightPadding,
 	);
 	const ticks = timeTicks(
 		scale.min,
@@ -1471,6 +1508,30 @@ function buildTimeTicks(scale: Scale): void {
 
 	tickLabels = new Map(ticks.map((tick) => [tick.value, tick.label]));
 	scale.ticks = ticks.map((tick) => ({ value: tick.value }));
+}
+
+function fitTimeAxis(scale: Scale): void {
+	if (onPhone()) {
+		scale.paddingRight = 0;
+	}
+}
+
+function keepTimeLabelsInside(target: Chart): void {
+	const { ctx: context, chartArea: area } = target;
+
+	context.save();
+	context.font = `11px ${FONT_FAMILY}`;
+
+	for (const { label, options } of target.scales.x.getLabelItems(area)) {
+		if (options.translation) {
+			options.translation[0] = Math.min(
+				options.translation[0],
+				area.right - context.measureText(String(label)).width / 2,
+			);
+		}
+	}
+
+	context.restore();
 }
 
 function buildValueTicks(scale: Scale): void {
@@ -1517,7 +1578,8 @@ function fixYAxisWidth(scale: Scale): void {
 		context.font = `11px ${FONT_FAMILY}`;
 		yAxisWidth = Math.max(
 			yAxisWidth,
-			Math.ceil(widestAxisLabel(context, axes)) + 18,
+			Math.ceil(widestAxisLabel(context, axes)) +
+				(onPhone() ? PHONE_AXIS_ROOM : AXIS_ROOM),
 		);
 		context.restore();
 	}
@@ -1834,6 +1896,10 @@ const overlayPlugin: ChartPlugin<'line'> = {
 		) {
 			plotInsets.value = { left, right };
 		}
+
+		if (onPhone()) {
+			keepTimeLabelsInside(target as unknown as Chart);
+		}
 	},
 	beforeDatasetsDraw(target) {
 		drawGaps(target as unknown as Chart);
@@ -1934,7 +2000,9 @@ function updateHover(pixel: number): void {
 	hover.value = {
 		left: sampleX,
 		top: area.top,
-		flip: sampleX > (area.left + area.right) / 2,
+		flip:
+			sampleX >
+			(onPhone() ? chart.width : area.left + area.right) / 2,
 		title: hourly
 			? formatInstantLabel(sample.x, true, visitorTimeZone())
 			: pointTitle(sample.day),
@@ -2597,6 +2665,8 @@ onMounted(() => {
 	readStoredChoices();
 	mounted.value = true;
 	motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+	phoneQuery = window.matchMedia(PHONE_MEDIA_QUERY);
+	phoneQuery.addEventListener('change', onPhoneChange);
 
 	trackObserver = new ResizeObserver((entries) => {
 		const entry = entries[entries.length - 1];
@@ -2636,6 +2706,8 @@ onBeforeUnmount(() => {
 	destroyChart();
 	trackObserver?.disconnect();
 	trackObserver = null;
+	phoneQuery?.removeEventListener('change', onPhoneChange);
+	phoneQuery = null;
 	document.removeEventListener('keydown', onDocumentKeydown);
 	document.removeEventListener('pointerdown', onDocumentPointerDown);
 });
@@ -3061,7 +3133,10 @@ onBeforeUnmount(() => {
 							@pointerdown.stop="startOverviewDrag('end', $event)"
 							@keydown="onHandleKeydown('end', $event)"
 						>
-							<span class="series-chart__grip" />
+							<span
+								class="series-chart__grip"
+								:style="{ left: `${overviewGeometry.endGrip}px` }"
+							/>
 						</div>
 					</template>
 				</div>
@@ -3415,7 +3490,13 @@ onBeforeUnmount(() => {
 	}
 
 	.series-chart__controls {
-		@apply gap-y-1;
+		margin-block: -0.4375rem;
+		row-gap: 0.0625rem;
+	}
+
+	.series-chart__canvas-box,
+	.series-chart__overview {
+		width: calc(100% + var(--page-edge));
 	}
 
 	.series-chart__presets {
@@ -3540,6 +3621,7 @@ onBeforeUnmount(() => {
 
 	.series-chart__tools {
 		@apply gap-x-[3px];
+		margin-top: -0.4375rem;
 	}
 
 	.series-chart__actions {

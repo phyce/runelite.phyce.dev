@@ -244,16 +244,21 @@ onBeforeUnmount(() => {
 }
 
 @media (width < 40rem) {
+	.home-row {
+		@apply gap-2;
+		--home-row-gap: 0.5rem;
+	}
+
 	.home-row .home-row__list {
 		--home-row-count: 1;
 		--home-row-peek: 0.3;
-		--home-row-bleed: 1rem;
-		padding-inline: 1rem;
+		--home-row-bleed: var(--page-edge);
+		padding-inline: var(--page-edge);
 	}
 
 	.home-row__track {
-		margin-inline: -1rem;
-		scroll-padding-inline: 1rem;
+		margin-inline: calc(var(--page-edge) * -1);
+		scroll-padding-inline: var(--page-edge);
 	}
 }
 

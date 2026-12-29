@@ -158,7 +158,7 @@ class PluginController extends Controller
 		return inertia('PluginDetail', [
 			'plugin' => $plugin,
 			'related' => $this->runeliteApi->getRelatedPlugins($name),
-			'developers' => $this->runeliteApi->getPluginDevelopers($plugin['author'] ?? ''),
+			'developers' => $this->runeliteApi->getPluginDevelopers($plugin['name'], $plugin['author'] ?? ''),
 			'tagLinks' => $isRemoved ? $this->listedTagLinks($plugin) : $this->tags->tagsForPlugin($plugin),
 			'removal' => $this->removals->notice($plugin),
 			'successor' => $successor,

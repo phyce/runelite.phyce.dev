@@ -228,7 +228,12 @@ const exampleUrl = computed(() => (props.endpoint.example === null ? null : `${p
 }
 
 @media (max-width: 39.99rem) {
+	.api-endpoint__section {
+		@apply mt-2 gap-2;
+	}
+
 	.api-endpoint {
+		@apply gap-2;
 		scroll-margin-top: calc(3.75rem + 1px);
 	}
 
@@ -257,7 +262,7 @@ const exampleUrl = computed(() => (props.endpoint.example === null ? null : `${p
 	}
 
 	.api-parameters__row {
-		@apply flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg px-3 py-2.5;
+		@apply flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg p-3;
 		background: #161616;
 		border: 1px solid #2a2a2a;
 	}

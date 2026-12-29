@@ -40,6 +40,7 @@
 	color-scheme: dark;
 	--page-column-width: 70rem;
 	--icon-installs: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E");
+	--icon-downloads: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3Cpath d='M12 15V3'/%3E%3C/svg%3E");
 }
 
 @property --app-header-height {
@@ -58,6 +59,9 @@
 	:root {
 		--app-header-height: 3.5rem;
 		--app-tab-bar-height: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+		--page-edge: 0.5rem;
+		--page-chevron: calc(var(--page-edge) + 0.1036rem);
+		--page-chevron-room: calc(var(--page-chevron) + 1.25rem);
 		scroll-padding-top: var(--app-header-height);
 		scroll-padding-bottom: var(--app-tab-bar-height);
 	}

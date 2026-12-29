@@ -63,8 +63,8 @@ test('a page rendered by the real ssr server carries the mark the keep header lo
 
 	expect((new DOMXPath($document))->query('//div[@id="app"][@data-server-rendered="true"]')->length)->toBe(1)
 		->and($response->headers->all(strtolower(EdgeCache::HEADER)))
-		->toBe(["public, max-age={$maxAge}, stale-while-revalidate=86400, stale-if-error=604800"]);
+		->toBe(["public, max-age={$maxAge}, stale-while-revalidate=1800, stale-if-error=172800"]);
 })->with([
 	'all plugins' => ['/plugins', 3600],
-	'a plugin page' => ['/plugin/quest-helper', 86400],
+	'a plugin page' => ['/plugin/quest-helper', 3600],
 ]);

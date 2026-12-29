@@ -163,8 +163,16 @@ const rows = computed((): TagRankEntry[] => props.rankings?.entries ?? []);
 }
 
 @media (width < 40rem) {
+	.tags-top {
+		@apply gap-2 px-(--page-edge);
+	}
+
+	.tags-top__empty {
+		@apply p-3;
+	}
+
 	.tags-top__wrapper {
-		@apply overflow-visible;
+		@apply -mx-(--page-edge) overflow-visible;
 	}
 
 	.tags-top__head {
@@ -177,7 +185,7 @@ const rows = computed((): TagRankEntry[] => props.rankings?.entries ?? []);
 	}
 
 	.tags-top__row {
-		@apply relative grid min-h-16 items-start gap-x-3 gap-y-0.5 py-3 pr-9 pl-3;
+		@apply relative grid min-h-16 items-start gap-x-3 gap-y-0.5 py-3 pr-(--page-chevron-room) pl-(--page-edge);
 		grid-template-columns: auto minmax(0, 1fr) auto;
 		border-bottom: 1px solid #2e2e2e;
 	}
@@ -222,7 +230,7 @@ const rows = computed((): TagRankEntry[] => props.rankings?.entries ?? []);
 	}
 
 	.tags-top__name::before {
-		@apply absolute top-1/2 right-4 size-2;
+		@apply absolute top-1/2 right-(--page-chevron) size-2;
 		content: '';
 		border-top: 2px solid #737373;
 		border-right: 2px solid #737373;
@@ -265,8 +273,8 @@ const rows = computed((): TagRankEntry[] => props.rankings?.entries ?? []);
 		height: 0.85em;
 		margin-right: 0.3em;
 		vertical-align: -0.05em;
-		-webkit-mask: var(--icon-installs) center / contain no-repeat;
-		mask: var(--icon-installs) center / contain no-repeat;
+		-webkit-mask: var(--icon-downloads) center / contain no-repeat;
+		mask: var(--icon-downloads) center / contain no-repeat;
 	}
 }
 </style>

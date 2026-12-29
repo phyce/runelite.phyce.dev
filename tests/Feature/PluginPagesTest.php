@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\HandleInertiaRequests;
+use Closure;
 use DOMDocument;
 use DOMXPath;
 use Illuminate\Http\Client\Request as ApiRequest;
@@ -231,6 +232,88 @@ class PluginPagesTest extends TestCase
 		];
 	}
 
+	public function test_a_hub_only_developer_follows_the_author_developers_with_their_slug_and_figures(): void
+	{
+		$this->fakeRuneliteApi($this->pluginOverride(['author' => 'Phyce, TheLouisHong']) + [
+			'*/plugin/quest-helper/developers' => Http::response(['success' => true, 'data' => [
+				['name' => 'Phyce', 'slug' => 'phyce'],
+				['name' => 'TheLouisHong', 'slug' => 'louishong'],
+				['name' => 'Banzaj', 'slug' => 'banzaj'],
+			]]),
+			'*/developers' => Http::response(['success' => true, 'data' => ['developers' => [
+				$this->developer('banzaj', 'Banzaj', 1, 40, '2026-11-16T20:03:38Z'),
+				$this->developer('louishong', 'LouisHong', 2, 4924, '2024-02-26T21:13:02Z'),
+				$this->developer('phyce', 'Phyce', 3, 9000, '2020-05-01T00:00:00Z'),
+			]]]),
+		]);
+
+		$this->get('/plugin/quest-helper')
+			->assertSuccessful()
+			->assertInertia(fn ($page) => $page->where('developers', [
+				$this->developer('phyce', 'Phyce', 3, 9000, '2020-05-01T00:00:00Z'),
+				$this->developer('louishong', 'TheLouisHong', 2, 4924, '2024-02-26T21:13:02Z'),
+				$this->developer('banzaj', 'Banzaj', 1, 40, '2026-11-16T20:03:38Z'),
+			]));
+
+		Http::assertSent(fn (ApiRequest $apiRequest): bool => parse_url($apiRequest->url(), PHP_URL_PATH) === '/plugin/quest-helper/developers');
+	}
+
+	public function test_an_author_name_links_the_page_its_person_has_under_another_slug(): void
+	{
+		$this->fakeRuneliteApi($this->pluginOverride(['author' => 'TheLouisHong, Former Helper']) + [
+			'*/plugin/quest-helper/developers' => Http::response(['success' => true, 'data' => [
+				['name' => 'TheLouisHong', 'slug' => 'louishong'],
+				['name' => 'Former Helper', 'slug' => null],
+			]]),
+			'*/developers' => Http::response(['success' => true, 'data' => ['developers' => [
+				$this->developer('louishong', 'LouisHong', 2, 4924, '2024-02-26T21:13:02Z'),
+				$this->developer('former-helper', 'Former Helper'),
+			]]]),
+		]);
+
+		$this->get('/plugin/quest-helper')
+			->assertSuccessful()
+			->assertInertia(fn ($page) => $page->where('developers', [
+				$this->developer('louishong', 'TheLouisHong', 2, 4924, '2024-02-26T21:13:02Z'),
+				['slug' => null, 'name' => 'Former Helper', 'plugin_count' => null, 'total_installs' => null, 'contributing_since' => null],
+			]));
+	}
+
+	#[DataProvider('unusableDeveloperListAnswers')]
+	public function test_a_developer_list_answer_that_is_not_a_successful_list_keeps_the_author_matching(Closure $answer): void
+	{
+		$this->fakeRuneliteApi($this->pluginOverride(['author' => 'Original by Mouldy, QoL Edit by TheRailgun']) + [
+			'*/plugin/quest-helper/developers' => $answer(),
+			'*/developers' => Http::response(['success' => true, 'data' => ['developers' => [
+				$this->developer('mouldy', 'Mouldy'),
+				$this->developer('therailgun', 'TheRailgun'),
+			]]]),
+		]);
+
+		$this->get('/plugin/quest-helper')
+			->assertSuccessful()
+			->assertInertia(fn ($page) => $page->where('developers', [
+				$this->developer('mouldy', 'Mouldy'),
+				$this->developer('therailgun', 'TheRailgun'),
+			]));
+
+		Http::assertSent(fn (ApiRequest $apiRequest): bool => parse_url($apiRequest->url(), PHP_URL_PATH) === '/plugin/quest-helper/developers');
+	}
+
+	public static function unusableDeveloperListAnswers(): array
+	{
+		return [
+			'not found' => [fn () => Http::response(['success' => false, 'data' => 'Plugin not found'], 404)],
+			'cache not built' => [fn () => Http::response(['success' => false, 'data' => 'Developer metrics cache not yet available'], 503)],
+			'server error' => [fn () => Http::response(['success' => false, 'data' => 'Error reading the plugin developers'], 500)],
+			'unreachable' => [fn () => Http::failedConnection()],
+			'not successful' => [fn () => Http::response(['success' => false, 'data' => []])],
+			'not a list' => [fn () => Http::response(['success' => true, 'data' => ['developers' => []]])],
+			'an entry without a name' => [fn () => Http::response(['success' => true, 'data' => [['slug' => 'mouldy']]])],
+			'an empty slug' => [fn () => Http::response(['success' => true, 'data' => [['name' => 'Mouldy', 'slug' => '']]])],
+		];
+	}
+
 	public function test_random_is_a_temporary_redirect_to_a_new_plugin_url(): void
 	{
 		$this->fakeRuneliteApi();
@@ -258,6 +341,7 @@ class PluginPagesTest extends TestCase
 		Http::fake($overrides + [
 			'*/plugins/random' => Http::response(['success' => true, 'data' => $questHelper]),
 			'*/plugins' => Http::response(['success' => true, 'data' => [$questHelper, $timeline]]),
+			'*/plugin/quest-helper/developers' => Http::response(['success' => false, 'data' => 'Plugin not found'], 404),
 			'*/plugin/quest-helper/*' => Http::response(['success' => true, 'data' => []]),
 			'*/plugin/quest-helper' => Http::response(['success' => true, 'data' => $questHelper]),
 			'*/plugin/quest-helper?*' => Http::response(['success' => true, 'data' => $questHelper]),
@@ -278,14 +362,14 @@ class PluginPagesTest extends TestCase
 		];
 	}
 
-	private function developer(string $slug, string $name): array
+	private function developer(string $slug, string $name, int $pluginCount = 2, int $totalInstalls = 500, string $contributingSince = '2024-11-27T03:08:45Z'): array
 	{
 		return [
 			'slug' => $slug,
 			'name' => $name,
-			'plugin_count' => 2,
-			'total_installs' => 500,
-			'contributing_since' => '2024-11-27T03:08:45Z',
+			'plugin_count' => $pluginCount,
+			'total_installs' => $totalInstalls,
+			'contributing_since' => $contributingSince,
 		];
 	}
 

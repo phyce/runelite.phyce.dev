@@ -27,7 +27,7 @@ defineProps<{
 				<span class="home-card__value" :class="statistic.tone === 'gain' ? 'home-card__value--gain' : 'home-card__value--plain'">
 					{{ statistic.value }}<span v-if="statistic.badge" class="home-card__badge">{{ statistic.badge }}</span>
 				</span>
-				<span class="home-card__label">{{ statistic.label }}</span>
+				<span class="home-card__label">{{ statistic.label || ' ' }}</span>
 			</span>
 		</span>
 	</Link>
@@ -118,5 +118,11 @@ defineProps<{
 
 .home-card__label {
 	@apply truncate text-xs text-gray-500;
+}
+
+@media (width < 40rem) {
+	.home-card {
+		@apply p-3;
+	}
 }
 </style>

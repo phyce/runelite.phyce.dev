@@ -27,15 +27,17 @@ import {
 	parseSavedTrack,
 	rangeLabel,
 	restoredScroll,
+	scrollBelowCover,
 	scrollForDay,
 	scrollForWeek,
 	shownShare,
 	visibleWeeks,
 	weekDays,
+	weekOutOfSight,
 } from '@/utils/historyWeeks';
 import type { HistoryNavigation, HistoryWeek as HistoryWeekData, SavedTrack, TrackGeometry, WeekSpan } from '@/utils/historyWeeks';
 import { DAY_MILLISECONDS, parseGameUpdates } from '@/utils/installChart';
-import { PHONE_MEDIA_QUERY } from '@/utils/viewport';
+import { PHONE_MEDIA_QUERY, screenBand } from '@/utils/viewport';
 
 defineOptions({ layout: AppLayout });
 
@@ -94,6 +96,7 @@ const dayIndex = computed(() => {
 
 const mode = ref<TrackMode>('static');
 const track = ref<HTMLElement | null>(null);
+const chart = ref<HTMLElement | null>(null);
 const bar = ref<HTMLElement | null>(null);
 const column = ref<HTMLElement | null>(null);
 const coverStart = ref<HTMLElement | null>(null);
@@ -154,6 +157,10 @@ let chartController: AbortController | null = null;
 let saveTimer = 0;
 let savedKey = '';
 let trackHref = '';
+let touching = false;
+let landingTimer = 0;
+let landedWeek: number | null = null;
+let slideTarget: number | null = null;
 
 const monthControllers = new Map<string, AbortController>();
 
@@ -318,11 +325,16 @@ function synchroniseWithScroll(): void {
 		}
 
 		rememberLater();
+		landLater();
 	}
 
 	if (glideTarget !== null && Math.abs(left - glideTarget) < 1) {
 		glideTarget = null;
 		settling.value = false;
+	}
+
+	if (slideTarget !== null && Math.abs(window.scrollY - slideTarget) < 1) {
+		slideTarget = null;
 	}
 
 	updateArrows();
@@ -452,10 +464,78 @@ function jumpTo(left: number): void {
 	scrollToLeft(target, true);
 }
 
+function weekAtRest(): number | null {
+	if (geometry === null || mode.value !== 'swipe') {
+		return null;
+	}
+
+	const left = scrollLeft();
+	const week = anchorWeek(geometry, left);
+
+	return Math.abs(left - scrollForWeek(geometry, week, maximumScroll())) > END_TOLERANCE ? null : week;
+}
+
+function landLater(): void {
+	window.clearTimeout(landingTimer);
+	landingTimer = window.setTimeout(land, SETTLE_MILLISECONDS);
+}
+
+function land(): void {
+	const week = weekAtRest();
+
+	if (week === null || week === landedWeek || touching || scrubbing.value || panning.value) {
+		return;
+	}
+
+	landedWeek = week;
+	slideToWeek(week);
+}
+
+function slideToWeek(week: number): void {
+	if (track.value === null || chart.value === null) {
+		return;
+	}
+
+	const screen = screenBand();
+	const chartBox = chart.value.getBoundingClientRect();
+	const weekBox = weekElements[week].getBoundingClientRect();
+	const viewTop = Math.max(chartBox.bottom, barHidden.value ? 0 : screen.top);
+
+	if (!weekOutOfSight(viewTop, screen.bottom, weekBox.top, weekBox.bottom)) {
+		return;
+	}
+
+	const trackTop = track.value.getBoundingClientRect().top + window.scrollY;
+
+	slideTarget = scrollBelowCover(trackTop, window.scrollY, chartBox.height, screen.top, barHidden.value);
+	window.scrollTo({ top: slideTarget, behavior: motionQuery?.matches ? 'instant' : 'smooth' });
+}
+
+function stopSlide(): void {
+	if (slideTarget !== null) {
+		slideTarget = null;
+		window.scrollTo({ top: window.scrollY, behavior: 'instant' });
+	}
+}
+
+function onTouchStart(): void {
+	touching = true;
+	window.clearTimeout(landingTimer);
+	stopSlide();
+	landedWeek = weekAtRest() ?? landedWeek;
+}
+
+function onTouchEnd(event: TouchEvent): void {
+	touching = event.touches.length > 0;
+	landLater();
+}
+
 function settleCentred(): void {
 	if (geometry === null || mode.value !== 'swipe') {
 		return;
 	}
+
+	landLater();
 
 	const target = nearestWeekScroll(geometry, glideTarget ?? scrollLeft(), maximumScroll());
 
@@ -555,7 +635,11 @@ function onScrub(active: boolean): void {
 	}
 }
 
-function onScrollEnd(): void {
+function onScrollEnd(event: Event): void {
+	if (event.target === document) {
+		slideTarget = null;
+	}
+
 	glideTarget = null;
 	settling.value = false;
 	updateArrows();
@@ -602,6 +686,7 @@ function onTrackPointerDown(event: PointerEvent): void {
 		return;
 	}
 
+	stopSlide();
 	pan = { x: event.clientX, left: scrollLeft(), moved: false };
 	window.addEventListener('pointermove', onPanMove);
 	window.addEventListener('pointerup', onPanEnd);
@@ -669,6 +754,7 @@ async function applyMode(next: TrackMode, anchor: number | null, saved: SavedTra
 	scrollToLeft(next === 'swipe' ? nearestWeekScroll(geometry, target, maximum) : target, false);
 	lastLeft = scrollLeft();
 	synchroniseWithScroll();
+	landedWeek = weekAtRest();
 }
 
 function onResize(): void {
@@ -774,6 +860,10 @@ onMounted(async () => {
 	document.addEventListener('click', flushSave, true);
 	window.addEventListener('scroll', schedule, { passive: true });
 	window.addEventListener('scrollend', onScrollEnd);
+	window.addEventListener('touchstart', onTouchStart, { passive: true });
+	window.addEventListener('touchend', onTouchEnd);
+	window.addEventListener('touchcancel', onTouchEnd);
+	window.addEventListener('wheel', stopSlide, { passive: true });
 	window.addEventListener('resize', onResize);
 	phoneQuery.addEventListener('change', onResize);
 	weekObserver = new ResizeObserver(schedule);
@@ -790,9 +880,15 @@ onBeforeUnmount(() => {
 	window.cancelAnimationFrame(frame);
 	window.clearTimeout(settleTimer);
 	window.clearTimeout(saveTimer);
+	window.clearTimeout(landingTimer);
+	stopSlide();
 	document.removeEventListener('click', flushSave, true);
 	window.removeEventListener('scroll', schedule);
 	window.removeEventListener('scrollend', onScrollEnd);
+	window.removeEventListener('touchstart', onTouchStart);
+	window.removeEventListener('touchend', onTouchEnd);
+	window.removeEventListener('touchcancel', onTouchEnd);
+	window.removeEventListener('wheel', stopSlide);
 	window.removeEventListener('resize', onResize);
 	phoneQuery?.removeEventListener('change', onResize);
 	weekObserver?.disconnect();
@@ -811,10 +907,10 @@ onBeforeUnmount(() => {
 	<div :class="[`history history--${mode}`, { 'history--bar-hidden': barHidden }]">
 		<header class="history__head">
 			<h1 class="history__title">Plugin Hub History</h1>
-			<p class="history__line">Tracking plugins since April 2024</p>
+			<p class="history__line">Tracking plugins since December 2019</p>
 		</header>
 
-		<section class="history__chart" aria-label="Old School RuneScape players over time">
+		<section ref="chart" class="history__chart" aria-label="Old School RuneScape players over time">
 			<HistoryChart
 				:from="firstMonday"
 				:to="chartEnd"
@@ -1025,7 +1121,6 @@ onBeforeUnmount(() => {
 }
 
 .history--swipe .history__track {
-	padding-inline: calc((100% - min(320px, 100vw - 72px)) / 2);
 	overflow-x: auto;
 	overflow-y: hidden;
 	overscroll-behavior-x: contain;
@@ -1121,8 +1216,26 @@ onBeforeUnmount(() => {
 }
 
 @media (width < 40rem) {
+	.history__dialog {
+		width: calc(100vw - 2 * var(--page-edge));
+	}
+
+	.history__dialog-inner {
+		@apply p-3;
+	}
+
+	.history {
+		@apply gap-2 pt-2 pb-2;
+		--history-week-width: calc(100vw - 2 * (0.75rem + 0.5rem));
+	}
+
+	.history__head,
+	.history__empty {
+		@apply px-(--page-edge);
+	}
+
 	.history__chart {
-		@apply sticky z-30 bg-neutral-800;
+		@apply sticky z-30 bg-neutral-800 px-(--page-edge);
 		top: var(--app-header-height);
 		transition: top 180ms ease;
 	}
@@ -1135,16 +1248,13 @@ onBeforeUnmount(() => {
 		@apply -my-2 py-2;
 	}
 
-	.history__month {
-		@apply gap-1.5;
-	}
-
 	.history__weeks {
-		@apply gap-3;
+		@apply gap-2;
 	}
 
-	.history__track {
-		@apply gap-3;
+	.history .history__track {
+		@apply mt-2 gap-2;
+		padding-inline: calc((100% - var(--history-week-width)) / 2);
 	}
 }
 

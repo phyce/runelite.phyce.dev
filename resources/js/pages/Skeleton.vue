@@ -264,8 +264,65 @@ onBeforeUnmount(() => {
 }
 
 @media (width < 40rem) {
+	.skeleton {
+		@apply gap-2 px-(--page-edge) pt-2;
+	}
+
+	.skeleton--cards {
+		@apply gap-4;
+	}
+
+	.skeleton--text {
+		@apply gap-2.5;
+	}
+
+	.skeleton__section,
+	.skeleton__panels {
+		@apply gap-2;
+	}
+
+	.skeleton__rows {
+		@apply pt-0;
+	}
+
+	.skeleton__block--title {
+		@apply h-7;
+	}
+
+	.skeleton--history {
+		@apply gap-1;
+	}
+
+	.skeleton--history .skeleton__block--title {
+		@apply h-8;
+	}
+
+	.skeleton__block--timeline {
+		@apply mt-1.5 h-43;
+	}
+
+	.skeleton__cards {
+		@apply gap-2;
+		margin-inline-end: calc(var(--page-edge) * -1);
+	}
+
+	.skeleton__block--card {
+		width: calc((100% - var(--page-edge)) / 1.3);
+		height: calc(var(--spacing) * 32.53125);
+	}
+
+	.skeleton__weeks {
+		@apply gap-2;
+		padding-top: calc(var(--spacing) * 9.875);
+		margin-inline: 0.75rem calc(var(--page-edge) * -1);
+	}
+
+	.skeleton__block--week {
+		width: calc(100vw - 2 * (0.75rem + 0.5rem));
+	}
+
 	.skeleton__periods {
-		@apply -mx-4 block;
+		@apply -mx-(--page-edge) block;
 	}
 
 	.skeleton__period {

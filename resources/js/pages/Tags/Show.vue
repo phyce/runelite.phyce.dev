@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { show } from '@/actions/App/Http/Controllers/PluginController';
 import { index as tagsIndex } from '@/actions/App/Http/Controllers/TagController';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { TagDetail } from '@/types';
-import { formatDate, formatNumber, truncateString } from '@/utils/formatting';
+import { formatDate, formatNumber, formatPluginAllTimeHigh, formatPluginInstalls, isNewAllTimeHigh, isNewPlugin, truncateString } from '@/utils/formatting';
 
 defineOptions({ layout: AppLayout });
 
@@ -13,6 +13,8 @@ const props = defineProps<{
 	tag: TagDetail;
 	heading: string;
 }>();
+
+const page = usePage();
 
 const facts = computed(() => [
 	{ label: 'Rank by installs', value: `#${formatNumber(props.tag.ranks?.installs ?? 0)}` },
@@ -77,8 +79,14 @@ const rows = computed(() => props.tag.plugins ?? []);
 							>{{ entry.plugin.display || entry.plugin.name }}</a>
 							<span v-if="entry.plugin.author" class="tag-plugins__author">by {{ entry.plugin.author }}</span>
 						</td>
-						<td class="tag-plugins__cell tag-plugins__cell--numeric">{{ formatNumber(entry.plugin.current_installs) }}</td>
-						<td class="tag-plugins__cell tag-plugins__cell--numeric tag-plugins__cell--secondary">{{ formatNumber(entry.plugin.all_time_high) }}</td>
+						<td
+							class="tag-plugins__cell tag-plugins__cell--numeric"
+							:class="{ 'tag-plugins__cell--new': isNewPlugin(entry.plugin, page.props.serverTime) }"
+						>{{ formatPluginInstalls(entry.plugin, page.props.serverTime) }}</td>
+						<td
+							class="tag-plugins__cell tag-plugins__cell--numeric tag-plugins__cell--secondary"
+							:class="{ 'tag-plugins__cell--new': isNewAllTimeHigh(entry.plugin, page.props.serverTime) }"
+						>{{ formatPluginAllTimeHigh(entry.plugin, page.props.serverTime) }}</td>
 						<td class="tag-plugins__cell tag-plugins__cell--description">{{ truncateString(entry.plugin.description, 100) }}</td>
 						<td class="tag-plugins__cell tag-plugins__cell--secondary tag-plugins__cell--date">{{ formatDate(entry.plugin.updated_on) }}</td>
 						<td class="tag-plugins__cell tag-plugins__cell--action">
@@ -196,6 +204,10 @@ const rows = computed(() => props.tag.plugins ?? []);
 	@apply text-gray-400;
 }
 
+.tag-plugins__cell--new {
+	@apply text-gray-200;
+}
+
 .tag-plugins__cell--description {
 	@apply text-gray-400;
 }
@@ -213,7 +225,7 @@ const rows = computed(() => props.tag.plugins ?? []);
 }
 
 .tag-plugins__name-link {
-	@apply font-medium text-white hover:text-orange-500;
+	@apply font-medium text-orange-400 transition-colors duration-100 hover:text-orange-300;
 }
 
 .tag-plugins__author {
@@ -238,8 +250,20 @@ const rows = computed(() => props.tag.plugins ?? []);
 }
 
 @media (width < 40rem) {
+	.tag-plugins {
+		@apply gap-2 px-(--page-edge);
+	}
+
+	.tag-plugins__empty {
+		@apply p-3;
+	}
+
+	.tag-plugins__fact {
+		@apply p-3;
+	}
+
 	.tag-plugins__wrapper {
-		@apply overflow-visible;
+		@apply -mx-(--page-edge) overflow-visible;
 	}
 
 	.tag-plugins__head {
@@ -252,7 +276,7 @@ const rows = computed(() => props.tag.plugins ?? []);
 	}
 
 	.tag-plugins__row {
-		@apply relative grid min-h-16 items-start gap-x-3 gap-y-0.5 py-3 pr-9 pl-3;
+		@apply relative grid min-h-16 items-start gap-x-3 gap-y-0.5 py-3 pr-(--page-chevron-room) pl-(--page-edge);
 		grid-template-columns: auto minmax(0, 1fr) auto;
 		border-bottom: 1px solid #2e2e2e;
 	}
@@ -325,7 +349,11 @@ const rows = computed(() => props.tag.plugins ?? []);
 		content: 'peak ';
 	}
 
-	.tag-plugins__cell--numeric:not(.tag-plugins__cell--secondary)::before {
+	.tag-plugins__cell--secondary.tag-plugins__cell--new {
+		display: none;
+	}
+
+	.tag-plugins__cell--numeric:not(.tag-plugins__cell--secondary):not(.tag-plugins__cell--new)::before {
 		@apply bg-gray-400;
 		content: '';
 		display: inline-block;
@@ -348,7 +376,7 @@ const rows = computed(() => props.tag.plugins ?? []);
 	}
 
 	.tag-plugins__statistics-link::after {
-		@apply absolute top-1/2 right-4 size-2;
+		@apply absolute top-1/2 right-(--page-chevron) size-2;
 		content: '';
 		border-top: 2px solid #737373;
 		border-right: 2px solid #737373;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { show } from '@/actions/App/Http/Controllers/PluginController';
 import PluginTabs from '@/components/PluginTabs.vue';
@@ -7,7 +8,7 @@ import SortSheet from '@/components/SortSheet.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { Plugin } from '@/types';
 import { edgeFades, edgeFadeWriter, remInPixels } from '@/utils/edgeFade';
-import { comparePluginNames, formatDate, formatNumber, truncateString } from '@/utils/formatting';
+import { comparePluginNames, formatDate, formatNumber, formatPluginAllTimeHigh, formatPluginInstalls, isNewAllTimeHigh, isNewPlugin, truncateString } from '@/utils/formatting';
 import { useListState } from '@/utils/listState';
 import { holdPluginList } from '@/utils/pluginList';
 import { visitTableLink } from '@/utils/tableLinks';
@@ -17,6 +18,8 @@ defineOptions({ layout: AppLayout });
 const props = defineProps<{
 	plugins: Plugin[];
 }>();
+
+const page = usePage();
 
 
 type SortField = keyof Plugin;
@@ -198,8 +201,14 @@ onUnmounted(() => {
 						>{{ plugin.display || plugin.name }}</a>
 						<span v-if="plugin.author" class="plugin-table__author">by {{ plugin.author }}</span>
 					</td>
-					<td class="plugin-table__cell plugin-table__cell--numeric">{{ plugin.current_installs.toLocaleString('en-US') }}</td>
-					<td class="plugin-table__cell plugin-table__cell--numeric plugin-table__cell--secondary">{{ plugin.all_time_high.toLocaleString('en-US') }}</td>
+					<td
+						class="plugin-table__cell plugin-table__cell--numeric"
+						:class="{ 'plugin-table__cell--new': isNewPlugin(plugin, page.props.serverTime) }"
+					>{{ formatPluginInstalls(plugin, page.props.serverTime) }}</td>
+					<td
+						class="plugin-table__cell plugin-table__cell--numeric plugin-table__cell--secondary"
+						:class="{ 'plugin-table__cell--new': isNewAllTimeHigh(plugin, page.props.serverTime) }"
+					>{{ formatPluginAllTimeHigh(plugin, page.props.serverTime) }}</td>
 					<td class="plugin-table__cell plugin-table__cell--description">{{ truncateString(plugin.description, 100) }}</td>
 					<td class="plugin-table__cell plugin-table__cell--secondary plugin-table__cell--date">{{ formatDate(plugin.updated_on) }}</td>
 					<td class="plugin-table__cell plugin-table__cell--action">
@@ -360,6 +369,10 @@ onUnmounted(() => {
 	@apply text-gray-400;
 }
 
+.plugin-table__cell--new {
+	@apply text-gray-200;
+}
+
 .plugin-table__cell--description {
 	@apply text-gray-400;
 }
@@ -428,8 +441,12 @@ onUnmounted(() => {
 }
 
 @media (width < 40rem) {
+	.plugin-table__header {
+		@apply px-(--page-edge);
+	}
+
 	.plugin-table__bar {
-		@apply flex items-center justify-between gap-3 px-4 py-3;
+		@apply flex items-center justify-between gap-3 px-(--page-edge) py-2;
 	}
 
 	.plugin-table__count {
@@ -452,7 +469,7 @@ onUnmounted(() => {
 	}
 
 	.plugin-table__row {
-		@apply relative grid min-h-16 items-start gap-x-3 gap-y-0.5 py-3 pr-9 pl-4;
+		@apply relative grid min-h-16 items-start gap-x-3 gap-y-0.5 py-3 pr-(--page-chevron-room) pl-(--page-edge);
 		grid-template-columns: minmax(0, 1fr) auto;
 		border-bottom: 1px solid #2e2e2e;
 	}
@@ -514,7 +531,7 @@ onUnmounted(() => {
 		display: none;
 	}
 
-	.plugin-table__cell--numeric:not(.plugin-table__cell--secondary)::before {
+	.plugin-table__cell--numeric:not(.plugin-table__cell--secondary):not(.plugin-table__cell--new)::before {
 		@apply bg-gray-400;
 		content: '';
 		display: inline-block;
@@ -537,7 +554,7 @@ onUnmounted(() => {
 	}
 
 	.plugin-table__statistics-link::after {
-		@apply absolute top-1/2 right-4 size-2;
+		@apply absolute top-1/2 right-(--page-chevron) size-2;
 		content: '';
 		border-top: 2px solid #737373;
 		border-right: 2px solid #737373;

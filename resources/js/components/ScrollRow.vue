@@ -114,8 +114,8 @@ onBeforeUnmount(() => {
 	.scroll-row__track {
 		@apply flex items-center overflow-x-auto overflow-y-hidden;
 		gap: var(--scroll-row-gap, 0.375rem);
-		padding-inline-start: var(--scroll-row-pad, 1rem);
-		scroll-padding-inline: var(--scroll-row-room, 2.75rem);
+		padding-inline-start: var(--scroll-row-pad, var(--page-edge));
+		scroll-padding-inline: var(--scroll-row-room, calc(var(--scroll-row-pad, var(--page-edge)) + 1.75rem));
 		overscroll-behavior-x: contain;
 		scrollbar-width: none;
 	}
@@ -133,7 +133,7 @@ onBeforeUnmount(() => {
 		content: '';
 		flex: none;
 		align-self: stretch;
-		width: max(1px, calc(var(--scroll-row-pad, 1rem) - var(--scroll-row-gap, 0.375rem)));
+		width: max(1px, calc(var(--scroll-row-pad, var(--page-edge)) - var(--scroll-row-gap, 0.375rem)));
 	}
 
 	.scroll-row--snap .scroll-row__track {
@@ -142,7 +142,7 @@ onBeforeUnmount(() => {
 
 	.scroll-row__cue {
 		@apply pointer-events-none absolute inset-y-0 block;
-		width: 2.75rem;
+		width: calc(var(--scroll-row-pad, var(--page-edge)) + 1.75rem);
 	}
 
 	.scroll-row__cue--before {
@@ -158,7 +158,8 @@ onBeforeUnmount(() => {
 	}
 
 	.scroll-row__cue::before {
-		@apply absolute top-1/2;
+		@apply absolute;
+		top: calc(50% + var(--scroll-row-touch-shift, 0rem));
 		content: '';
 		width: 0.625rem;
 		height: 0.625rem;
@@ -167,12 +168,12 @@ onBeforeUnmount(() => {
 	}
 
 	.scroll-row__cue--before::before {
-		left: 1rem;
+		left: calc(var(--scroll-row-pad, var(--page-edge)) + 0.1295rem);
 		transform: translateY(-50%) rotate(-135deg);
 	}
 
 	.scroll-row__cue--after::before {
-		right: 1rem;
+		right: calc(var(--scroll-row-pad, var(--page-edge)) + 0.1295rem);
 		transform: translateY(-50%) rotate(45deg);
 	}
 }

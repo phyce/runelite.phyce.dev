@@ -547,15 +547,23 @@ onBeforeUnmount(() => {
 }
 
 @media (width < 40rem) {
+	.api-documentation {
+		@apply gap-2 px-(--page-edge) py-2;
+	}
+
+	.api-documentation__browser {
+		@apply gap-2;
+	}
+
 	.api-documentation--endpoint,
 	.api-documentation:not(.api-documentation--live):has(.api-endpoint:target) {
 		@apply pt-0;
 	}
 
 	.api-documentation__introduction {
-		@apply grid items-center gap-0 rounded-none border-0 p-0;
+		@apply grid items-center gap-2 rounded-none border-0 p-0;
 		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: auto 2.75rem 2.75rem;
+		grid-template-rows: auto auto auto;
 		background: none;
 	}
 
@@ -580,7 +588,7 @@ onBeforeUnmount(() => {
 	.api-documentation__download::after {
 		@apply absolute;
 		content: '';
-		inset: -12px -8px;
+		inset: -16px -8px -8px;
 	}
 
 	.api-documentation__base-row {
@@ -624,7 +632,7 @@ onBeforeUnmount(() => {
 	}
 
 	.api-documentation__back-bar {
-		@apply sticky z-20 -mx-4 flex items-center px-2;
+		@apply sticky z-20 -mx-(--page-edge) flex items-center px-0;
 		top: var(--app-header-height);
 		background: rgba(38, 38, 38, 0.96);
 		border-bottom: 1px solid #333;
@@ -632,7 +640,8 @@ onBeforeUnmount(() => {
 	}
 
 	.api-documentation__back {
-		@apply inline-flex h-11 items-center gap-1 rounded-lg pr-3 pl-2 text-base font-medium;
+		@apply inline-flex h-11 items-center gap-1 rounded-lg pr-3 text-base font-medium;
+		padding-left: calc(var(--page-edge) - 0.4167rem);
 		color: #ff6c21;
 	}
 

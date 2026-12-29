@@ -115,4 +115,14 @@ defineOptions({ layout: AppLayout });
 .about__link {
 	@apply text-orange-500 underline decoration-orange-500/40 underline-offset-2 transition-colors hover:text-orange-400 hover:decoration-orange-400;
 }
+
+@media (width < 40rem) {
+	.about {
+		@apply gap-4 px-(--page-edge) py-2;
+	}
+
+	.about__section {
+		@apply gap-2;
+	}
+}
 </style>

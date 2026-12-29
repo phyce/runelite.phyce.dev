@@ -485,4 +485,28 @@ onBeforeUnmount(() => {
 .stats__link {
 	@apply text-orange-400 underline-offset-2 hover:text-orange-300 hover:underline;
 }
+
+@media (width < 40rem) {
+	.stats {
+		@apply gap-2 px-(--page-edge) pt-2 pb-2;
+	}
+
+	.stats__introduction,
+	.stats__chart,
+	.stats-card {
+		@apply p-3;
+	}
+
+	.stats__chart {
+		@apply gap-2;
+	}
+
+	.stats__measures {
+		@apply mt-2 gap-2;
+	}
+
+	.stats__cards {
+		@apply gap-2;
+	}
+}
 </style>

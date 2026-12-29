@@ -7,7 +7,7 @@ import TagMap from '@/components/TagMap.vue';
 import TagTabs from '@/components/TagTabs.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { TagDetail } from '@/types';
-import { formatNumber } from '@/utils/formatting';
+import { formatNumber, formatPluginInstalls, isNewPlugin } from '@/utils/formatting';
 import { tagSlug } from '@/utils/tagMap';
 import type { MapLink, MapNode, MapPlugin, MapTagInput, SizeMetric } from '@/utils/tagMap';
 import { screenBand } from '@/utils/viewport';
@@ -62,7 +62,7 @@ const plugins = computed((): MapPlugin[] | null => {
 	if (!profile.value) return null;
 	return [...profile.value.plugins]
 		.sort((firstEntry, secondEntry) => secondEntry.plugin.current_installs - firstEntry.plugin.current_installs)
-		.map((entry) => ({ name: entry.plugin.name, label: entry.plugin.display || entry.plugin.name, installs: entry.plugin.current_installs }));
+		.map((entry) => ({ name: entry.plugin.name, label: entry.plugin.display || entry.plugin.name, installs: entry.plugin.current_installs, source: entry.plugin }));
 });
 
 const mostInstalls = computed(() => Math.max(...(plugins.value ?? []).map((plugin) => plugin.installs), 1));
@@ -361,7 +361,7 @@ onBeforeUnmount(() => {
 		<div
 			class="tag-cloud__zoom"
 			:class="{ 'tag-cloud__zoom--hidden': focused && !isDesktop }"
-			:style="{ right: `${insets.right + 12}px`, bottom: `${insets.bottom + 12}px` }"
+			:style="{ right: `calc(${insets.right}px + var(--page-edge, 0.75rem))`, bottom: `calc(${insets.bottom}px + var(--page-edge, 0.75rem))` }"
 		>
 			<button class="tag-cloud__zoom-button tag-cloud__zoom-button--step" aria-label="Zoom in" @click="map?.zoomBy(1.6)">+</button>
 			<button class="tag-cloud__zoom-button tag-cloud__zoom-button--step" aria-label="Zoom out" @click="map?.zoomBy(1 / 1.6)">−</button>
@@ -456,7 +456,10 @@ onBeforeUnmount(() => {
 								<Link :href="pluginShow.url(plugin.name)" class="tag-panel__plugin-link">
 									<span class="tag-panel__plugin-rank">{{ index + 1 }}</span>
 									<span class="tag-panel__plugin-name">{{ plugin.label }}</span>
-									<span class="tag-panel__plugin-installs">{{ formatNumber(plugin.installs) }}</span>
+									<span
+										class="tag-panel__plugin-installs"
+										:class="{ 'tag-panel__plugin-installs--new': isNewPlugin(plugin.source, page.props.serverTime) }"
+									>{{ formatPluginInstalls(plugin.source, page.props.serverTime) }}</span>
 									<span class="tag-panel__plugin-bar" :style="{ width: `${(plugin.installs / mostInstalls) * 100}%` }" aria-hidden="true" />
 								</Link>
 							</li>
@@ -794,11 +797,27 @@ onBeforeUnmount(() => {
 }
 
 @media (width < 40rem) {
+	.tag-cloud__toolbar {
+		@apply px-(--page-edge);
+	}
+
+	.tag-panel__header {
+		@apply px-(--page-edge);
+	}
+
+	.tag-panel__body {
+		@apply gap-2 px-(--page-edge);
+	}
+
+	.tag-panel__section {
+		@apply gap-2;
+	}
+
 	.tag-cloud__search-input {
 		@apply text-base;
 	}
 
-	.tag-panel__plugin-installs::before {
+	.tag-panel__plugin-installs:not(.tag-panel__plugin-installs--new)::before {
 		@apply bg-gray-400;
 		content: '';
 		display: inline-block;

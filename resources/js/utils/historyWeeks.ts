@@ -50,6 +50,8 @@ const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const EDGE_TOLERANCE = 2;
 const SAME_WIDTH_TOLERANCE = 1;
+const LEAST_SHARE_OF_VIEW = 1 / 5;
+const LEAST_SHARE_OF_WEEK = 1 / 2;
 
 const NAVIGATION_KEYS: Record<string, HistoryNavigation> = {
 	ArrowLeft: 'previous-week',
@@ -220,6 +222,20 @@ export function monthStartScroll(direction: 'previous' | 'next', left: number, g
 	const target = direction === 'next' ? starts.find((start) => start > left + EDGE_TOLERANCE) : starts.findLast((start) => start < left - EDGE_TOLERANCE);
 
 	return target ?? left;
+}
+
+export function weekOutOfSight(viewTop: number, viewBottom: number, weekTop: number, weekBottom: number): boolean {
+	const shown = Math.max(0, Math.min(viewBottom, weekBottom) - Math.max(viewTop, weekTop));
+
+	return shown < (viewBottom - viewTop) * LEAST_SHARE_OF_VIEW && shown < (weekBottom - weekTop) * LEAST_SHARE_OF_WEEK;
+}
+
+export function scrollBelowCover(contentTop: number, scroll: number, coverHeight: number, headerHeight: number, headerHidden: boolean): number {
+	const withoutHeader = contentTop - coverHeight;
+	const withHeader = withoutHeader - headerHeight;
+	const hiddenAfterwards = withoutHeader >= headerHeight && (headerHidden || withHeader > scroll);
+
+	return Math.max(0, hiddenAfterwards ? withoutHeader : withHeader);
 }
 
 export function parseSavedTrack(value: unknown, count: number): SavedTrack | null {

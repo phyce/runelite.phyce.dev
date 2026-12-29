@@ -355,5 +355,5 @@ test('the server html of the top 100 page holds its one heading and its title in
 		->and(array_map(fn (DOMNode $node): string => trim($node->textContent), iterator_to_array($head->query('//h1'))))->toBe(['Current Top 100 RuneLite Plugins'])
 		->and($head->query('//main//h1')->length)->toBe(1)
 		->and(searchWordingTitles($head))->toBe([$title, $title])
-		->and(trim($head->evaluate('string(//div[@id="app"]//*[contains(@class, "top100__card-name--gold")])')))->toBe('Quest Helper');
+		->and(trim($head->evaluate('string(//div[@id="app"]//*[contains(@class, "top100__card-name")])')))->toBe('Quest Helper');
 });

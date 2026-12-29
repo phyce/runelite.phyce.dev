@@ -459,7 +459,7 @@ onBeforeUnmount(() => {
 				/>
 				<div class="app-header__title-group">
 					<span class="app-header__title">RuneLite Plugin Stats</span>
-					<span class="app-header__version">v0.7.0</span>
+					<span class="app-header__version">v0.7.1</span>
 				</div>
 			</Link>
 
@@ -563,7 +563,6 @@ onBeforeUnmount(() => {
 
 .app-header__logo {
 	@apply block flex-shrink-0 rounded;
-	filter: drop-shadow(0 0 8px rgba(255, 108, 33, 0.35));
 }
 
 .app-header__title-group {
@@ -684,7 +683,7 @@ onBeforeUnmount(() => {
 	}
 
 	.app-header__inner {
-		@apply gap-2 py-0 pr-2 pl-3;
+		@apply gap-2 px-(--page-edge) py-0;
 		height: calc(var(--app-header-height) - 1px);
 	}
 
@@ -756,7 +755,7 @@ onBeforeUnmount(() => {
 	}
 
 	.app-header__search-result {
-		@apply h-11 items-center px-4 py-0;
+		@apply h-11 items-center px-(--page-edge) py-0;
 	}
 
 	.app-header__search-results--scroll-room::after {
@@ -787,7 +786,7 @@ onBeforeUnmount(() => {
 	}
 
 	.app-header__search-notice {
-		@apply px-4 py-3;
+		@apply px-(--page-edge) py-3;
 	}
 
 	.app-header__backdrop {

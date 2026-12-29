@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue';
 import { show as tagShow } from '@/actions/App/Http/Controllers/TagController';
-import { formatNumber } from '@/utils/formatting';
+import { formatNumber, formatPluginInstalls, isNewPlugin } from '@/utils/formatting';
 import { cellsIn, estimateWidth, fitLabel, insidePolygon, interpolateZoom, layoutTags } from '@/utils/tagMap';
 import type { CellShape, MapLabel, MapLayout, MapLink, MapPlugin, MapTag, MapTagInput, Point, SizeMetric, TextMeasure, ZoomView } from '@/utils/tagMap';
 import type { LayoutRequest, SettledLayout } from '@/utils/tagMapLayout.worker';
@@ -16,6 +17,8 @@ const props = defineProps<{
 	linked: string | null;
 	insets: { top: number; right: number; bottom: number };
 }>();
+
+const page = usePage();
 
 const emit = defineEmits<{
 	select: [slug: string];
@@ -192,7 +195,9 @@ const tooltipContent = computed(() => {
 	if (!target) return null;
 	if (target.kind === 'plugin') {
 		const plugin = pluginByName.value.get(target.id);
-		return plugin ? { value: `${formatNumber(plugin.installs)} installs`, name: plugin.label, isTag: false } : null;
+		if (!plugin) return null;
+		const installs = formatPluginInstalls(plugin.source, page.props.serverTime);
+		return { value: isNewPlugin(plugin.source, page.props.serverTime) ? installs : `${installs} installs`, name: plugin.label, isTag: false };
 	}
 	if (target.kind === 'rest') {
 		const rest = liveLevels(activeBloom())

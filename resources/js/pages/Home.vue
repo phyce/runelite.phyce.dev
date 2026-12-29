@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { popular as developersPopular, show as developerShow } from '@/actions/App/Http/Controllers/DeveloperController';
 import { index as historyIndex } from '@/actions/App/Http/Controllers/HistoryController';
 import { topAbsolute } from '@/actions/App/Http/Controllers/MetricsController';
@@ -9,7 +9,7 @@ import HomeLatestCard from '@/components/HomeLatestCard.vue';
 import HomeRow from '@/components/HomeRow.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { HomeCardStatistic, HomeDeveloperEntry, HomePluginEntry, HomePluginSectionKey, HomeSection } from '@/types';
-import { formatDate, formatDateTime, formatNumber, formatRelativeTime, formatSignedNumber, formatSignedPercent } from '@/utils/formatting';
+import { formatDate, formatDateTime, formatNumber, formatPluginInstalls, formatRelativeTime, formatSignedNumber, formatSignedPercent, isNewPlugin } from '@/utils/formatting';
 
 defineOptions({ layout: AppLayout });
 
@@ -18,6 +18,8 @@ const props = defineProps<{
 	dataThrough: string | null;
 	moreLinks: { label: string; href: string }[];
 }>();
+
+const page = usePage();
 
 interface SectionMeta {
 	title: string;
@@ -57,6 +59,19 @@ function installsStatistic(installs: number | null, label: string): HomeCardStat
 	return installs === null ? null : { value: formatNumber(installs), label };
 }
 
+function pluginInstallsStatistic(entry: HomePluginEntry, label: string): HomeCardStatistic | null {
+	if (entry.current_installs === null) {
+		return null;
+	}
+
+	const installCount = { current_installs: entry.current_installs, created_on: entry.created_on };
+
+	return {
+		value: formatPluginInstalls(installCount, page.props.serverTime),
+		label: isNewPlugin(installCount, page.props.serverTime) ? '' : label,
+	};
+}
+
 function gainStatistic(gain: number | null, label: string, gainPercent: number | null = null): HomeCardStatistic | null {
 	if (gain === null) {
 		return null;
@@ -88,15 +103,15 @@ function timeStatistic(date: string | null, verb: string, labelled: 'date' | 've
 function pluginStatistics(key: HomePluginSectionKey, entry: HomePluginEntry): HomeCardStatistic[] {
 	switch (key) {
 		case 'trending':
-			return present([gainStatistic(entry.gain, 'this week'), installsStatistic(entry.current_installs, 'installs')]);
+			return present([gainStatistic(entry.gain, 'this week'), pluginInstallsStatistic(entry, 'installs')]);
 		case 'top_month':
-			return present([gainStatistic(entry.gain, 'in 30 days', entry.percent), installsStatistic(entry.current_installs, 'installs')]);
+			return present([gainStatistic(entry.gain, 'in 30 days', entry.percent), pluginInstallsStatistic(entry, 'installs')]);
 		case 'new_releases':
-			return present([timeStatistic(entry.created_on, 'Released', 'date'), installsStatistic(entry.current_installs, 'installs so far')]);
+			return present([timeStatistic(entry.created_on, 'Released', 'date'), pluginInstallsStatistic(entry, 'installs so far')]);
 		case 'popular_recent':
-			return present([installsStatistic(entry.current_installs, 'installs'), timeStatistic(entry.created_on, 'Released', 'verb')]);
+			return present([pluginInstallsStatistic(entry, 'installs'), timeStatistic(entry.created_on, 'Released', 'verb')]);
 		case 'recently_updated':
-			return present([timeStatistic(entry.updated_on, 'Updated', 'date'), installsStatistic(entry.current_installs, 'installs')]);
+			return present([timeStatistic(entry.updated_on, 'Updated', 'date'), pluginInstallsStatistic(entry, 'installs')]);
 	}
 }
 
@@ -184,5 +199,15 @@ function sectionId(section: HomeSection): string {
 
 .home__empty {
 	@apply rounded-lg border border-neutral-700 bg-neutral-900 p-10 text-center text-gray-400;
+}
+
+@media (width < 40rem) {
+	.home {
+		@apply gap-4 px-(--page-edge) py-2;
+	}
+
+	.home__empty {
+		@apply p-3;
+	}
 }
 </style>

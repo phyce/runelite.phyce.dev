@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { index as archiveIndex } from '@/actions/App/Http/Controllers/ArchiveController';
 import { show as developerShow } from '@/actions/App/Http/Controllers/DeveloperController';
@@ -9,7 +9,7 @@ import InstallChart from '@/components/InstallChart.vue';
 import ScrollRow from '@/components/ScrollRow.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { Plugin, PluginDeveloper, PluginRemoval, PluginStory, PluginSuccessor, RelatedPlugins } from '@/types';
-import { formatDate, formatNumber, formatRemovalDate } from '@/utils/formatting';
+import { formatDate, formatNumber, formatPluginAllTimeHigh, formatPluginInstalls, formatRemovalDate, isNewPlugin } from '@/utils/formatting';
 import { pluginHistoryLines } from '@/utils/pluginHistory';
 import { webAddress } from '@/utils/webAddress';
 
@@ -25,6 +25,8 @@ const props = defineProps<{
 	story: PluginStory | null;
 }>();
 
+const page = usePage();
+
 const previousNames = computed(() => (props.plugin.previous_names ?? []).filter((name) => name).join(', '));
 const unavailableReason = computed(() => (props.removal ? '' : (props.plugin.unavailable_reason ?? '').trim()));
 const hasNotices = computed(() => props.removal !== null || unavailableReason.value !== '' || props.story !== null);
@@ -35,8 +37,20 @@ function dateOrUnknown(value: string | null | undefined): string {
 	return value ? formatDate(value) : 'Unknown';
 }
 
-function numberOrUnknown(value: number | null | undefined): string {
-	return typeof value === 'number' ? formatNumber(value) : 'Unknown';
+const showsNew = computed(() => isNewPlugin(props.plugin, page.props.serverTime));
+
+function installsOrUnknown(plugin: Plugin): string {
+	return typeof plugin.current_installs === 'number' ? formatPluginInstalls(plugin, page.props.serverTime) : 'Unknown';
+}
+
+function allTimeHighOrUnknown(plugin: Plugin): string {
+	return typeof plugin.all_time_high === 'number' ? formatPluginAllTimeHigh(plugin, page.props.serverTime) : 'Unknown';
+}
+
+function relatedInstalls(plugin: Plugin): string {
+	const installs = formatPluginInstalls(plugin, page.props.serverTime);
+
+	return isNewPlugin(plugin, page.props.serverTime) ? installs : `${installs} installs`;
 }
 
 const relatedEntries = computed(() => props.related?.entries ?? []);
@@ -136,7 +150,7 @@ const relatedHeading = computed(() =>
 				<div class="plugin-detail__statistic">
 					<div class="plugin-detail__statistic-label">All-time High</div>
 					<div class="plugin-detail__statistic-value">
-						{{ numberOrUnknown(plugin.all_time_high) }}
+						{{ allTimeHighOrUnknown(plugin) }}
 					</div>
 				</div>
 				<div class="plugin-detail__statistic">
@@ -145,10 +159,10 @@ const relatedHeading = computed(() =>
 						{{ dateOrUnknown(plugin.created_on) }}
 					</div>
 				</div>
-				<div class="plugin-detail__statistic">
+				<div class="plugin-detail__statistic" :class="{ 'plugin-detail__statistic--new': showsNew }">
 					<div class="plugin-detail__statistic-label">Active Installs</div>
 					<div class="plugin-detail__statistic-value">
-						{{ numberOrUnknown(plugin.current_installs) }}
+						{{ installsOrUnknown(plugin) }}
 					</div>
 				</div>
 			</div>
@@ -202,7 +216,7 @@ const relatedHeading = computed(() =>
 					>
 						<span class="plugin-detail__related-name">{{ entry.plugin.display || entry.plugin.name }}</span>
 						<span class="plugin-detail__related-meta">
-							{{ formatNumber(entry.plugin.current_installs) }} installs
+							{{ relatedInstalls(entry.plugin) }}
 							<template v-if="entry.plugin.author">· by {{ entry.plugin.author }}</template>
 						</span>
 						<span v-if="entry.shared_tags?.length" class="plugin-detail__related-tags">
@@ -736,6 +750,27 @@ const relatedHeading = computed(() =>
 }
 
 @media (width < 40rem) {
+	.plugin-notices {
+		@apply gap-2 pt-2;
+	}
+
+	.plugin-status,
+	.plugin-unavailable {
+		@apply px-(--page-edge) py-3;
+	}
+
+	.plugin-story {
+		@apply gap-2 px-(--page-edge) py-3;
+	}
+
+	.plugin-story__body {
+		@apply gap-2;
+	}
+
+	.plugin-story__sources {
+		@apply pt-2;
+	}
+
 	.plugin-status__link {
 		@apply inline-flex min-h-11 items-center;
 	}
@@ -751,7 +786,7 @@ const relatedHeading = computed(() =>
 	}
 
 	.plugin-detail {
-		@apply grid gap-0;
+		@apply grid gap-0 py-2;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	}
 
@@ -781,17 +816,17 @@ const relatedHeading = computed(() =>
 	}
 
 	.plugin-detail__title {
-		@apply px-4;
+		@apply px-(--page-edge);
 		order: 1;
 	}
 
 	.plugin-detail__previous {
-		@apply px-4;
+		@apply px-(--page-edge);
 		order: 2;
 	}
 
 	.plugin-detail__statistic:nth-child(1) {
-		@apply mb-1 px-4;
+		@apply mb-1 px-(--page-edge);
 		order: 3;
 	}
 
@@ -813,12 +848,12 @@ const relatedHeading = computed(() =>
 	}
 
 	.plugin-detail__description {
-		@apply mb-0 px-4;
+		@apply mb-0 px-(--page-edge);
 		order: 4;
 	}
 
 	.plugin-detail__statistic:nth-child(5) {
-		@apply mt-4 flex flex-col-reverse px-4 pt-3;
+		@apply mt-2 flex flex-col-reverse px-(--page-edge) pt-3;
 		order: 5;
 		background: #141414;
 		border-top: 1px solid #2a2a2a;
@@ -832,8 +867,12 @@ const relatedHeading = computed(() =>
 		@apply text-sm font-normal text-gray-400 lowercase;
 	}
 
+	.plugin-detail__statistic--new .plugin-detail__statistic-label {
+		@apply opacity-0;
+	}
+
 	.plugin-detail__statistic:nth-child(3) {
-		@apply flex items-baseline gap-1.5 px-4 pt-1;
+		@apply flex items-baseline gap-1.5 px-(--page-edge) pt-1;
 		order: 6;
 		background: #141414;
 	}
@@ -847,19 +886,19 @@ const relatedHeading = computed(() =>
 	}
 
 	.plugin-detail__chart-card {
-		@apply px-4 pt-2;
+		@apply px-(--page-edge) pt-2;
 		order: 7;
 		border-top: 0;
 	}
 
 	.plugin-detail__chart-card :deep(.series-chart__presets) {
-		margin-inline-start: -1rem;
-		--scroll-row-pad: 1rem;
+		margin-inline-start: calc(var(--page-edge) * -1);
+		--scroll-row-pad: var(--page-edge);
 	}
 
 	.plugin-detail__statistic:nth-child(4),
 	.plugin-detail__statistic:nth-child(2) {
-		@apply mt-3 flex min-h-16 flex-col justify-center gap-0.5 px-4 py-2.5;
+		@apply mt-2 flex min-h-16 flex-col justify-center gap-0.5 px-(--page-edge) py-3;
 		grid-column: auto;
 		background: #141414;
 		border-top: 1px solid #2a2a2a;
@@ -881,7 +920,7 @@ const relatedHeading = computed(() =>
 	}
 
 	.plugin-detail__link {
-		@apply flex min-h-12 items-center justify-between gap-2 rounded-none border-0 px-4 py-2 text-sm font-medium;
+		@apply flex min-h-12 items-center justify-between gap-2 rounded-none border-0 px-(--page-edge) py-2 text-sm font-medium;
 		order: 10;
 		background: #141414;
 		border-bottom: 1px solid #2a2a2a;
@@ -907,12 +946,14 @@ const relatedHeading = computed(() =>
 	}
 
 	.plugin-detail__tags {
-		@apply mt-4 mb-0 block text-sm;
+		@apply mt-4 block text-sm;
 		order: 11;
+		margin-bottom: -0.4375rem;
+		--scroll-row-gap: 0.25rem;
 	}
 
 	.plugin-detail__tags::before {
-		@apply mb-0.5 block px-4 text-sm font-semibold tracking-widest text-gray-400 uppercase;
+		@apply mb-px block px-(--page-edge) text-sm font-semibold tracking-widest text-gray-400 uppercase;
 		content: 'Tags';
 	}
 
@@ -943,14 +984,14 @@ const relatedHeading = computed(() =>
 	}
 
 	.plugin-detail__related {
-		@apply mt-3;
+		@apply mt-2 gap-2 px-(--page-edge) py-3;
 		order: 13;
 	}
 
 	.plugin-detail__related-grid {
-		@apply -mx-4 block;
+		@apply -mx-(--page-edge) block;
 		--scroll-row-background: #141414;
-		--scroll-row-room: 1rem;
+		--scroll-row-room: var(--page-edge);
 		--scroll-row-gap: 0.5rem;
 		--scroll-row-focus-offset: -0.4375rem;
 	}
@@ -958,16 +999,17 @@ const relatedHeading = computed(() =>
 	.plugin-detail__related-grid :deep(.scroll-row__track) {
 		display: grid;
 		grid-auto-flow: column;
-		grid-template-rows: repeat(2, 1fr);
+		grid-template-rows: repeat(2, auto);
 		grid-auto-columns: auto;
 	}
 
 	.plugin-detail__related-grid :deep(.scroll-row__track)::after {
 		grid-row: 1 / -1;
+		margin-inline-start: -1px;
 	}
 
 	.plugin-detail__related-card {
-		@apply min-w-0 self-stretch;
+		@apply min-w-0 gap-0.5 self-stretch;
 		width: 15rem;
 		scroll-snap-align: start;
 	}
@@ -984,27 +1026,36 @@ const relatedHeading = computed(() =>
 		@apply text-sm;
 	}
 
+	.plugin-detail__related-tags {
+		@apply mt-1.5;
+	}
+
 	.plugin-history {
-		@apply mt-3;
+		@apply mt-2 gap-2 px-(--page-edge) py-3;
 		order: 14;
 	}
 
 	.plugin-detail__developer {
-		@apply mt-3 gap-3;
+		@apply mt-2 gap-2 px-(--page-edge) py-3;
 		order: 12;
 	}
 
+	.plugin-detail__developer:has(.plugin-detail__contributors) {
+		@apply pb-0;
+	}
+
 	.plugin-detail__developer-head {
-		@apply relative -mx-4 block;
+		@apply relative -mx-(--page-edge) -my-2.5 block;
 	}
 
 	.plugin-detail__developer-name {
-		@apply flex min-h-12 items-center py-1 pr-10 pl-4 text-xl;
+		@apply flex min-h-12 items-center py-2.5 pl-(--page-edge) text-xl;
+		padding-right: calc(var(--page-chevron-room) + 0.25rem);
 		overflow-wrap: anywhere;
 	}
 
 	.plugin-detail__developer-name::after {
-		@apply absolute top-1/2 right-4 size-2;
+		@apply absolute top-1/2 right-(--page-chevron) size-2;
 		content: '';
 		border-top: 2px solid #737373;
 		border-right: 2px solid #737373;
@@ -1025,7 +1076,7 @@ const relatedHeading = computed(() =>
 	}
 
 	.plugin-detail__developer-statistics {
-		@apply gap-x-6;
+		@apply gap-x-6 gap-y-2;
 	}
 
 	.plugin-detail__developer-statistic-label {
@@ -1033,15 +1084,16 @@ const relatedHeading = computed(() =>
 	}
 
 	.plugin-detail__contributors {
-		@apply gap-1;
+		@apply pt-2;
 	}
 
 	.plugin-detail__contributor-list {
-		@apply -mx-4 gap-0;
+		@apply -mx-(--page-edge) gap-0;
 	}
 
 	.plugin-detail__contributor {
-		@apply relative min-h-12 content-center py-1.5 pr-10 pl-4;
+		@apply relative min-h-12 content-center py-1.5 pl-(--page-edge);
+		padding-right: calc(var(--page-chevron-room) + 0.25rem);
 		border-top: 1px solid #222;
 	}
 
@@ -1056,7 +1108,7 @@ const relatedHeading = computed(() =>
 	}
 
 	.plugin-detail__contributor-name::before {
-		@apply absolute top-1/2 right-4 size-2;
+		@apply absolute top-1/2 right-(--page-chevron) size-2;
 		content: '';
 		border-top: 2px solid #737373;
 		border-right: 2px solid #737373;

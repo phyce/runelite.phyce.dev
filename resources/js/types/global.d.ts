@@ -19,6 +19,7 @@ declare module '@inertiajs/core' {
 			name: string;
 			apiUrl: string;
 			title: string;
+			serverTime: string;
 			authentication: Authentication;
 			sidebarOpen: boolean;
 			[key: string]: unknown;

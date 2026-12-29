@@ -287,8 +287,16 @@ const rows = computed((): TagRankEntry[] => props.rankings?.entries ?? []);
 }
 
 @media (width < 40rem) {
+	.tags-popular {
+		@apply gap-2 px-(--page-edge);
+	}
+
+	.tags-popular__empty {
+		@apply p-3;
+	}
+
 	.tags-popular__periods {
-		@apply -mx-4 block;
+		@apply -mx-(--page-edge) block;
 	}
 
 	.tags-popular__period-button {
@@ -314,7 +322,7 @@ const rows = computed((): TagRankEntry[] => props.rankings?.entries ?? []);
 	}
 
 	.tags-popular__wrapper {
-		@apply overflow-visible;
+		@apply -mx-(--page-edge) overflow-visible;
 	}
 
 	.tags-popular__head {
@@ -327,8 +335,8 @@ const rows = computed((): TagRankEntry[] => props.rankings?.entries ?? []);
 	}
 
 	.tags-popular__row {
-		@apply relative flex min-h-16 flex-wrap items-baseline gap-x-1 py-3 pr-9;
-		padding-left: 3.25rem;
+		@apply relative flex min-h-16 flex-wrap items-baseline gap-x-1 py-3 pr-(--page-chevron-room);
+		padding-left: calc(var(--page-edge) + 2.5rem);
 		border-bottom: 1px solid #2e2e2e;
 	}
 
@@ -350,7 +358,7 @@ const rows = computed((): TagRankEntry[] => props.rankings?.entries ?? []);
 	}
 
 	.tags-popular__cell--rank {
-		@apply absolute top-3 left-3 w-auto min-w-7 text-sm leading-6;
+		@apply absolute top-3 left-(--page-edge) w-auto min-w-7 text-sm leading-6;
 	}
 
 	.tags-popular__cell:nth-child(2) {
@@ -369,7 +377,7 @@ const rows = computed((): TagRankEntry[] => props.rankings?.entries ?? []);
 	}
 
 	.tags-popular__name::before {
-		@apply absolute top-1/2 right-4 size-2;
+		@apply absolute top-1/2 right-(--page-chevron) size-2;
 		content: '';
 		border-top: 2px solid #737373;
 		border-right: 2px solid #737373;
@@ -438,8 +446,8 @@ const rows = computed((): TagRankEntry[] => props.rankings?.entries ?? []);
 		height: 0.85em;
 		margin-right: 0.3em;
 		vertical-align: -0.05em;
-		-webkit-mask: var(--icon-installs) center / contain no-repeat;
-		mask: var(--icon-installs) center / contain no-repeat;
+		-webkit-mask: var(--icon-downloads) center / contain no-repeat;
+		mask: var(--icon-downloads) center / contain no-repeat;
 	}
 
 	.tags-popular__percent-value {

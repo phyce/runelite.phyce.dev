@@ -289,8 +289,16 @@ const rows = computed((): DeveloperRankEntry[] => props.rankings?.entries ?? [])
 }
 
 @media (width < 40rem) {
+	.developer-growing {
+		@apply gap-2 px-(--page-edge);
+	}
+
+	.developer-growing__empty {
+		@apply p-3;
+	}
+
 	.developer-growing__periods {
-		@apply -mx-4 block;
+		@apply -mx-(--page-edge) block;
 	}
 
 	.developer-growing__period-button {
@@ -316,7 +324,7 @@ const rows = computed((): DeveloperRankEntry[] => props.rankings?.entries ?? [])
 	}
 
 	.developer-growing__wrapper {
-		@apply overflow-visible;
+		@apply -mx-(--page-edge) overflow-visible;
 	}
 
 	.developer-growing__head {
@@ -329,8 +337,8 @@ const rows = computed((): DeveloperRankEntry[] => props.rankings?.entries ?? [])
 	}
 
 	.developer-growing__row {
-		@apply relative flex min-h-16 flex-wrap items-baseline gap-x-1 py-3 pr-9;
-		padding-left: 3.25rem;
+		@apply relative flex min-h-16 flex-wrap items-baseline gap-x-1 py-3 pr-(--page-chevron-room);
+		padding-left: calc(var(--page-edge) + 2.5rem);
 		border-bottom: 1px solid #2e2e2e;
 	}
 
@@ -352,7 +360,7 @@ const rows = computed((): DeveloperRankEntry[] => props.rankings?.entries ?? [])
 	}
 
 	.developer-growing__cell--rank {
-		@apply absolute top-3 left-3 w-auto min-w-7 text-sm leading-6;
+		@apply absolute top-3 left-(--page-edge) w-auto min-w-7 text-sm leading-6;
 	}
 
 	.developer-growing__cell:nth-child(2) {
@@ -371,7 +379,7 @@ const rows = computed((): DeveloperRankEntry[] => props.rankings?.entries ?? [])
 	}
 
 	.developer-growing__name::before {
-		@apply absolute top-1/2 right-4 size-2;
+		@apply absolute top-1/2 right-(--page-chevron) size-2;
 		content: '';
 		border-top: 2px solid #737373;
 		border-right: 2px solid #737373;

@@ -36,4 +36,14 @@ defineProps<{
 .error-page__link {
 	@apply mt-3 rounded-full border border-orange-600 px-5 py-1.5 text-sm font-medium text-orange-400 transition-colors hover:bg-orange-600 hover:text-white;
 }
+
+@media (width < 40rem) {
+	.error-page {
+		@apply gap-2 px-(--page-edge) py-2;
+	}
+
+	.error-page__link {
+		@apply mt-0;
+	}
+}
 </style>

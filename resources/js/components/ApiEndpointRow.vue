@@ -47,4 +47,10 @@ const emit = defineEmits<{ choose: [event: MouseEvent] }>();
 .api-row__summary {
 	@apply text-[0.8125rem] leading-5 text-gray-400;
 }
+
+@media (width < 40rem) {
+	.api-row {
+		@apply -mx-(--page-edge) rounded-none px-(--page-edge);
+	}
+}
 </style>

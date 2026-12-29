@@ -37,7 +37,7 @@ class HistoryController extends Controller
 		[$firstDay, $lastDay] = $this->span($index['first_day'] ?? null, $index['last_day'] ?? null, $months);
 
 		$title = 'Plugin Hub History | RuneLite Plugin Stats';
-		$description = 'A timeline of the RuneLite Plugin Hub since April 2024: plugins released and removed, major Old School RuneScape updates and player counts.';
+		$description = 'A timeline of the RuneLite Plugin Hub since December 2019: plugins released and removed, major Old School RuneScape updates and player counts.';
 		$url = route('history');
 
 		SEOTools::setTitle($title);
