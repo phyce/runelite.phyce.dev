@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\SeasonalLinks;
 use Artesaos\SEOTools\Facades\JsonLd;
 use Artesaos\SEOTools\Facades\OpenGraph;
 use Artesaos\SEOTools\Facades\SEOMeta;
@@ -19,6 +20,8 @@ class HandleInertiaRequests extends Middleware
 	 * @var string
 	 */
 	protected $rootView = 'app';
+
+	public function __construct(private SeasonalLinks $seasonalLinks) {}
 
 	/**
 	 * Determines the current asset version.
@@ -46,6 +49,7 @@ class HandleInertiaRequests extends Middleware
 			'appUrl' => config('app.url'),
 			'serverTime' => fn (): string => now()->toIso8601ZuluString(),
 			'title' => fn (): string => (string) SEOMeta::getTitle(),
+			$this->seasonalLinks,
 			...($request->inertia() ? ['seoTags' => fn (): string => $this->seoTags()] : []),
 		];
 	}

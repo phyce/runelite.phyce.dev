@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { Component } from 'vue';
 import DeveloperTabs from '@/components/DeveloperTabs.vue';
@@ -23,6 +24,7 @@ const SECTION_TABS: Record<PageSection, Component> = {
 	tags: TagTabs,
 };
 
+const page = usePage();
 const layout = inject(WIDE_LAYOUT, null);
 const shown = ref(false);
 const sectionTabs = computed((): Component | null => (props.placeholder.section ? SECTION_TABS[props.placeholder.section] : null));
@@ -53,6 +55,7 @@ onBeforeUnmount(() => {
 <template>
 	<div class="skeleton" :class="[`skeleton--${placeholder.shape}`, { 'skeleton--section': sectionTabs, 'skeleton--shown': shown }]" aria-busy="true">
 		<template v-if="placeholder.shape === 'cards'">
+			<span v-for="link in page.props.seasonalLinks" :key="link.href" class="skeleton__block skeleton__block--button" />
 			<div v-for="section in 2" :key="section" class="skeleton__section">
 				<span class="skeleton__block skeleton__block--heading" />
 				<div class="skeleton__cards">
@@ -229,6 +232,10 @@ onBeforeUnmount(() => {
 	@apply w-4/5;
 }
 
+.skeleton__block--button {
+	@apply hidden;
+}
+
 .skeleton__section {
 	@apply flex flex-col gap-3;
 }
@@ -270,6 +277,10 @@ onBeforeUnmount(() => {
 
 	.skeleton--cards {
 		@apply gap-4;
+	}
+
+	.skeleton__block--button {
+		@apply -mb-2 block h-12 rounded-lg;
 	}
 
 	.skeleton--text {

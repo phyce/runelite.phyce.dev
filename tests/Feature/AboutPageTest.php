@@ -12,6 +12,7 @@ class AboutPageTest extends TestCase
 {
 	public function test_about_page_renders_the_about_component_without_calling_the_api(): void
 	{
+		withoutSeasonalLinks();
 		$this->fakeRuneliteApi();
 
 		$this->get('/about')

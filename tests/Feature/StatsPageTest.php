@@ -286,6 +286,7 @@ test('the canonical url stays bare whatever the query string', function (): void
 });
 
 test('/stats is the web route, not the plugin catch-all, and is served from the response cache', function (): void {
+	withoutSeasonalLinks();
 	fakeStatsApi(statsPayload(statsDays('2026-09-01', 35)));
 
 	expect(Route::getRoutes()->match(request()->create('/stats'))->getActionName())->toBe(StatsController::class.'@show');
@@ -1064,6 +1065,7 @@ test('a file the page cannot use is a 503', function (mixed $answer): void {
 ]);
 
 test('the page asks the api for the stats file only and does not carry the plugin list', function (): void {
+	withoutSeasonalLinks();
 	fakeStatsApi(statsPayload(statsDays('2026-09-01', 35)));
 
 	$this->get('/stats')->assertSuccessful()->assertInertia(fn ($page) => $page->missing('plugins')->missing('dataThrough'));

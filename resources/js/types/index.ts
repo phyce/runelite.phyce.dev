@@ -1,5 +1,12 @@
 export * from './authentication';
 
+export interface SeasonalLink {
+	label: string;
+	href: string;
+	prefix: string;
+	button: string;
+}
+
 export interface Plugin {
 	id: number;
 	name: string;

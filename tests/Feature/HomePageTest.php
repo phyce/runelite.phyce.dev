@@ -338,11 +338,13 @@ test('the homepage neither carries nor fetches the plugin list and with no link 
 		$this->app->make(BuildHomeSections::class),
 		[],
 	));
+	withoutSeasonalLinks();
 
 	$page = $this->get('/')->assertSuccessful()->viewData('page');
 
 	expect($page['props'])->not->toHaveKey('plugins')
 		->and($page['props']['moreLinks'])->toBe([])
+		->and($page['props'])->not->toHaveKey('seasonalLinks')
 		->and($page)->not->toHaveKey('deferredProps')
 		->and(homePageApiPaths())->toBe(['/home']);
 });

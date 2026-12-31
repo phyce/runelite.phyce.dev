@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import type { Component } from 'vue';
 import { popular as developersPopular, show as developerShow } from '@/actions/App/Http/Controllers/DeveloperController';
 import { index as historyIndex } from '@/actions/App/Http/Controllers/HistoryController';
 import { topAbsolute } from '@/actions/App/Http/Controllers/MetricsController';
@@ -20,6 +22,18 @@ const props = defineProps<{
 }>();
 
 const page = usePage();
+
+const buttonComponents = import.meta.glob<Component>('../components/seasonalButtons/*.vue', { eager: true, import: 'default' });
+
+const seasonalButtons = computed(() =>
+	(page.props.seasonalLinks ?? []).flatMap((link) => {
+		const component = buttonComponents[`../components/seasonalButtons/${link.button}.vue`];
+
+		return component === undefined ? [] : [{ link, component }];
+	}),
+);
+
+const quietLinks = computed(() => props.moreLinks.filter((link) => !(page.props.seasonalLinks ?? []).some((seasonal) => seasonal.href === link.href)));
 
 interface SectionMeta {
 	title: string;
@@ -132,8 +146,12 @@ function sectionId(section: HomeSection): string {
 	<div class="home">
 		<h1 class="home__title">What's happening on the RuneLite Plugin Hub</h1>
 
-		<p v-if="moreLinks.length" class="home__more">
-			<Link v-for="link in moreLinks" :key="link.href" :href="link.href" class="home__more-link">{{ link.label }}</Link>
+		<div v-if="seasonalButtons.length" class="home__seasonal">
+			<component :is="button.component" v-for="button in seasonalButtons" :key="button.link.href" :link="button.link" />
+		</div>
+
+		<p v-if="quietLinks.length" class="home__more">
+			<Link v-for="link in quietLinks" :key="link.href" :href="link.href" class="home__more-link">{{ link.label }}</Link>
 		</p>
 
 		<div v-if="!sections.length" class="home__empty">
@@ -189,6 +207,10 @@ function sectionId(section: HomeSection): string {
 	@apply sr-only;
 }
 
+.home__seasonal {
+	@apply hidden;
+}
+
 .home__more {
 	@apply flex flex-wrap gap-x-4 gap-y-1 text-sm;
 }
@@ -204,6 +226,10 @@ function sectionId(section: HomeSection): string {
 @media (width < 40rem) {
 	.home {
 		@apply gap-4 px-(--page-edge) pt-2 pb-0;
+	}
+
+	.home__seasonal {
+		@apply -mb-2 flex flex-col gap-2;
 	}
 
 	.home__empty {

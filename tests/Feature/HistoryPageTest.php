@@ -333,6 +333,7 @@ test('the first and last day come from the history index', function (): void {
 });
 
 test('an index of 85 months from December 2019 gives the whole span, and only the newest months reach the feed and the api', function (): void {
+	withoutSeasonalLinks();
 	$months = array_map(
 		fn (int $offset): string => CarbonImmutable::parse('2026-12-01', 'UTC')->subMonthsNoOverflow($offset)->format('Y-m'),
 		range(0, 84),
@@ -471,6 +472,7 @@ test('a month the api does not know is an empty month, and the chunk moves on', 
 });
 
 test('the page calls only the history endpoints', function (): void {
+	withoutSeasonalLinks();
 	fakeHistoryApi(historyIndexPayload([historyMonthCounts('2026-10', releases: 1)]), ['2026-10' => historyDays('2026-10', 1)]);
 
 	$this->get('/history')->assertSuccessful();

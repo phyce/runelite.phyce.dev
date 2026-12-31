@@ -295,6 +295,7 @@ test('an endpoint the api adds shows up with no change to the site', function ()
 });
 
 test('/api is the web route, not the plugin catch-all, and is served from the response cache', function (): void {
+	withoutSeasonalLinks();
 	fakeApiDocumentationApi(apiDocumentationPayload());
 
 	expect(Route::getRoutes()->match(request()->create('/api'))->getActionName())->toBe(ApiDocumentationController::class.'@show');
@@ -435,6 +436,7 @@ test('the console base url is the public api address, never the internal one', f
 });
 
 test('the page asks the api for the endpoint list only', function (): void {
+	withoutSeasonalLinks();
 	fakeApiDocumentationApi(apiDocumentationPayload());
 
 	$this->get('/api')->assertSuccessful()->assertInertia(fn ($page) => $page->missing('plugins'));

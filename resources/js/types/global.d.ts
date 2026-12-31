@@ -1,3 +1,4 @@
+import type { SeasonalLink } from '@/types';
 import type { Authentication } from '@/types/authentication';
 
 // Extend ImportMeta interface for Vite...
@@ -20,6 +21,7 @@ declare module '@inertiajs/core' {
 			apiUrl: string;
 			title: string;
 			serverTime: string;
+			seasonalLinks?: SeasonalLink[];
 			authentication: Authentication;
 			sidebarOpen: boolean;
 			[key: string]: unknown;
