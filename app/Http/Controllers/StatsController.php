@@ -146,6 +146,17 @@ class StatsController extends Controller
 			'weekly' => false,
 		],
 		[
+			'key' => 'prs-submitted',
+			'column' => 'prs_submitted',
+			'label' => 'Pull requests submitted per day',
+			'description' => 'Pull requests opened on the plugin hub repo each day, merged or not.',
+			'unit' => 'pull requests',
+			'unitOne' => 'pull request',
+			'noun' => 'pull requests',
+			'nounOne' => 'pull request',
+			'weekly' => false,
+		],
+		[
 			'key' => 'prs-merged',
 			'column' => 'prs_merged',
 			'label' => 'Pull requests merged',
@@ -158,7 +169,9 @@ class StatsController extends Controller
 		],
 	];
 
-	private const SHOWN_ONLY_WITH_NUMBERS = ['prs-merged', 'removal-age'];
+	private const SHOWN_ONLY_WITH_NUMBERS = ['prs-submitted', 'prs-merged', 'removal-age'];
+
+	private const WEEKLY_SPARKLINE = ['prs-submitted'];
 
 	private const SPARKLINE_POINTS = 60;
 
@@ -306,6 +319,12 @@ class StatsController extends Controller
 				? $this->pastWeek($rows, $metric['column'], $firstDay ?? $lastDay, $lastDay)
 				: ($series === [] ? null : $series[array_key_last($series)]);
 
+			$drawnByWeek = in_array($metric['key'], self::WEEKLY_SPARKLINE, true);
+
+			$drawn = $drawnByWeek
+				? $this->weeklySeries($rows, $metric['column'], $firstDay ?? $lastDay, array_key_last($daily) + 1)
+				: $series;
+
 			$metrics[] = $metric + [
 				'firstDay' => $firstDay === null ? null : $this->date($firstDay),
 				'gaps' => $this->gaps($days),
@@ -315,8 +334,8 @@ class StatsController extends Controller
 					'to' => $this->date($latest['to']),
 				],
 				'sparkline' => $this->thin(
-					array_map(fn (array $entry): int|float => $entry['value'], $series),
-					$metric['weekly'] ? self::WEEK_DAYS : 1,
+					array_map(fn (array $entry): int|float => $entry['value'], $drawn),
+					$metric['weekly'] || $drawnByWeek ? self::WEEK_DAYS : 1,
 				),
 			];
 		}

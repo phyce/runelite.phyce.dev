@@ -250,8 +250,8 @@ onBeforeUnmount(() => {
 				:period-label="isWeekly ? weekLabel : null"
 				:point-note="isWeekly ? weekPointNote : null"
 				:window-span="isWeekly ? weekSpan : null"
-				:total-label="activeMetric?.weekly ? activeMetric.noun : null"
-				:total-label-one="activeMetric?.weekly ? activeMetric.nounOne : null"
+				:total-label="activeMetric?.noun ?? null"
+				:total-label-one="activeMetric?.nounOne ?? null"
 				failed-message="Could not load the hub statistics."
 				empty-message="No data for this measure yet"
 				:range-key="activeKey"
@@ -488,7 +488,7 @@ onBeforeUnmount(() => {
 
 @media (width < 40rem) {
 	.stats {
-		@apply gap-2 px-(--page-edge) pt-2 pb-2;
+		@apply gap-2 px-(--page-edge) pt-2 pb-0;
 	}
 
 	.stats__introduction,

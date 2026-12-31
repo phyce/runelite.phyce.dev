@@ -118,7 +118,7 @@ defineOptions({ layout: AppLayout });
 
 @media (width < 40rem) {
 	.about {
-		@apply gap-4 px-(--page-edge) py-2;
+		@apply gap-4 px-(--page-edge) pt-2 pb-0;
 	}
 
 	.about__section {

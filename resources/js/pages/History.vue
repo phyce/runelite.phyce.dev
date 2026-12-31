@@ -19,6 +19,7 @@ import {
 	groupWeeks,
 	isQuietMonth,
 	monthStartScroll,
+	monthSteps,
 	monthsOfWeeks,
 	navigationFor,
 	navigationTarget,
@@ -103,6 +104,7 @@ const coverStart = ref<HTMLElement | null>(null);
 const coverEnd = ref<HTMLElement | null>(null);
 const canGoPrevious = ref(false);
 const canGoNext = ref(false);
+const canChangeMonth = ref({ previous: false, next: false });
 const trackHeight = ref<number | null>(null);
 const visible = ref<WeekSpan | null>(null);
 const centred = ref<number | null>(null);
@@ -596,6 +598,12 @@ function updateArrows(): void {
 	if (canGoNext.value !== next) {
 		canGoNext.value = next;
 	}
+
+	const months = monthSteps(anchor, weeks.value, groups.value);
+
+	if (canChangeMonth.value.previous !== months.previous || canChangeMonth.value.next !== months.next) {
+		canChangeMonth.value = months;
+	}
 }
 
 function onTrackKey(event: KeyboardEvent): void {
@@ -939,6 +947,18 @@ onBeforeUnmount(() => {
 			</div>
 		</div>
 
+		<div v-if="mode === 'swipe'" class="history__month-steps">
+			<ArrowButton
+				class="history__month-step"
+				direction="previous"
+				label="Previous month"
+				chevron
+				:disabled="!canChangeMonth.previous"
+				@click="navigate('previous-month')"
+			/>
+			<ArrowButton class="history__month-step" direction="next" label="Next month" chevron :disabled="!canChangeMonth.next" @click="navigate('next-month')" />
+		</div>
+
 		<div
 			v-if="weeks.length > 0"
 			ref="track"
@@ -1225,7 +1245,7 @@ onBeforeUnmount(() => {
 	}
 
 	.history {
-		@apply gap-2 pt-2 pb-2;
+		@apply gap-2 pt-2 pb-0;
 		--history-week-width: calc(100vw - 2 * (0.75rem + 0.5rem));
 	}
 
@@ -1253,8 +1273,26 @@ onBeforeUnmount(() => {
 	}
 
 	.history .history__track {
-		@apply mt-2 gap-2;
+		@apply gap-2;
 		padding-inline: calc((100% - var(--history-week-width)) / 2);
+	}
+
+	.history__month-title {
+		@apply leading-8;
+	}
+
+	.history__month-steps {
+		@apply pointer-events-none relative z-1 -mb-10 flex gap-2 self-end bg-neutral-800 pl-2;
+		padding-right: calc((100vw - var(--history-week-width)) / 2);
+	}
+
+	.history__month-step {
+		@apply pointer-events-auto relative size-8;
+	}
+
+	.history__month-step::after {
+		@apply absolute -inset-x-1 -inset-y-1.5;
+		content: '';
 	}
 }
 

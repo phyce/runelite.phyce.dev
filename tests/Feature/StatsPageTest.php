@@ -65,6 +65,20 @@ function statsRemovalAgeDays(string $from, int $count, Closure $daysBeforeRemova
 	);
 }
 
+function statsSubmissionColumns(): array
+{
+	return [...statsRemovalAgeColumns(), 'prs_submitted'];
+}
+
+function statsSubmissionDays(string $from, int $count, Closure $submitted): array
+{
+	return array_map(
+		fn (array $row, int $index): array => [...$row, $submitted($index, $row[0])],
+		statsRemovalAgeDays($from, $count, fn (int $index): int => 600 + $index),
+		range(0, $count - 1),
+	);
+}
+
 function statsJsonLd(TestResponse $response): array
 {
 	return json_decode(statsHead($response)->evaluate('string(//script[@type="application/ld+json"])'), true);
@@ -748,6 +762,77 @@ test('a time before removal column that starts with nulls is shown from its firs
 		->and(array_column($removalAge['sparkline'], 1))->toBe($expected)
 		->and(array_column($removalAge['sparkline'], 1))->not->toContain(null)
 		->and(statsJsonLd($response)['temporalCoverage'])->toBe('2024-04-19/'.$lastDay);
+});
+
+test('pull requests submitted per day comes right before pull requests merged and its card shows the last complete day', function (): void {
+	$rows = statsSubmissionDays('2026-09-01', 35, fn (int $index, string $date): ?int => $date === '2026-10-05' ? null : 40 + $index);
+
+	fakeStatsApi(statsPayload($rows, ['columns' => statsSubmissionColumns()]));
+
+	$response = $this->get('/stats')
+		->assertSuccessful()
+		->assertInertia(fn ($page) => $page->component('Stats')->has('metrics', 14));
+	$submitted = statsMetric($response, 'prs-submitted');
+
+	expect(array_slice(array_column($response->inertiaProps('metrics'), 'key'), -3))->toBe(['developers', 'prs-submitted', 'prs-merged'])
+		->and(array_slice(statsJsonLd($response)['variableMeasured'], -2))->toBe([$submitted['label'], 'Pull requests merged'])
+		->and($submitted)->toMatchArray([
+			'column' => 'prs_submitted',
+			'unit' => 'pull requests',
+			'unitOne' => 'pull request',
+			'weekly' => false,
+			'firstDay' => '2026-09-01',
+			'gaps' => [],
+			'latest' => ['value' => 73, 'from' => '2026-10-04', 'to' => '2026-10-04'],
+		])
+		->and(statsMetric($response, 'prs-merged')['latest'])->toBe(['value' => 17034, 'from' => '2026-10-05', 'to' => '2026-10-05']);
+});
+
+test('the small line of pull requests submitted per day is drawn from the sums of the weeks known in full', function (int $count, ?string $firstUnknown, array $latest, array $lastWeeks): void {
+	$rows = statsSubmissionDays(
+		'2026-09-01',
+		$count,
+		fn (int $index, string $date): ?int => $firstUnknown !== null && $date >= $firstUnknown ? null : $index + 1,
+	);
+
+	fakeStatsApi(statsPayload($rows, ['columns' => statsSubmissionColumns()]));
+
+	$submitted = statsMetric($this->get('/stats')->assertSuccessful(), 'prs-submitted');
+
+	expect($submitted['latest'])->toBe($latest)
+		->and($submitted['sparkline'])->toBe([
+			['2026-09-03', array_sum(range(1, 6))],
+			['2026-09-10', array_sum(range(7, 13))],
+			['2026-09-17', array_sum(range(14, 20))],
+			['2026-09-24', array_sum(range(21, 27))],
+			...$lastWeeks,
+		]);
+})->with([
+	'the running day, a Monday, is not known yet' => [35, '2026-10-05', ['value' => 34, 'from' => '2026-10-04', 'to' => '2026-10-04'], [['2026-10-01', array_sum(range(28, 34))]]],
+	'the file ends on a Sunday known in full' => [34, null, ['value' => 34, 'from' => '2026-10-04', 'to' => '2026-10-04'], [['2026-10-01', array_sum(range(28, 34))]]],
+	'nothing is known since a Thursday' => [35, '2026-10-01', ['value' => 30, 'from' => '2026-09-30', 'to' => '2026-09-30'], []],
+]);
+
+test('the small line of pull requests submitted per day is thinned to 60 weeks over a long file', function (): void {
+	$rows = statsSubmissionDays('2024-04-19', 897, fn (): int => 5);
+
+	fakeStatsApi(statsPayload($rows, ['columns' => statsSubmissionColumns()]));
+
+	$sparkline = statsMetric($this->get('/stats')->assertSuccessful(), 'prs-submitted')['sparkline'];
+
+	expect($sparkline)->toHaveCount(60)
+		->and($sparkline[0])->toBe(['2024-04-20', 3 * 5])
+		->and(array_values(array_unique(array_column(array_slice($sparkline, 1), 1))))->toBe([7 * 5]);
+});
+
+test('pull requests submitted per day is left out while its column holds no number', function (): void {
+	$rows = statsSubmissionDays('2026-09-01', 35, fn (): ?int => null);
+
+	fakeStatsApi(statsPayload($rows, ['columns' => statsSubmissionColumns()]));
+
+	$response = $this->get('/stats')->assertSuccessful();
+
+	expect(array_column($response->inertiaProps('metrics'), 'key'))->not->toContain('prs-submitted')->toContain('prs-merged');
 });
 
 test('the other measures keep their card when their column is there but holds no number', function (): void {

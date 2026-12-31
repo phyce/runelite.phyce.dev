@@ -786,7 +786,7 @@ const relatedHeading = computed(() =>
 	}
 
 	.plugin-detail {
-		@apply grid gap-0 py-2;
+		@apply grid gap-0 pt-2 pb-0;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	}
 

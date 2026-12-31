@@ -203,7 +203,7 @@ function sectionId(section: HomeSection): string {
 
 @media (width < 40rem) {
 	.home {
-		@apply gap-4 px-(--page-edge) py-2;
+		@apply gap-4 px-(--page-edge) pt-2 pb-0;
 	}
 
 	.home__empty {

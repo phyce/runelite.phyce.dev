@@ -4,13 +4,15 @@ defineProps<{
 	label: string;
 	disabled?: boolean;
 	small?: boolean;
+	chevron?: boolean;
 }>();
 </script>
 
 <template>
 	<button type="button" :class="['arrow-button', { 'arrow-button--small': small }]" :aria-label="label" :disabled="disabled">
 		<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-			<path v-if="direction === 'previous'" d="M19 12H5M11 6l-6 6 6 6" />
+			<path v-if="chevron" :d="direction === 'previous' ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'" />
+			<path v-else-if="direction === 'previous'" d="M19 12H5M11 6l-6 6 6 6" />
 			<path v-else d="M5 12h14M13 6l6 6-6 6" />
 		</svg>
 	</button>
@@ -26,10 +28,12 @@ defineProps<{
 	color: #fb923c;
 }
 
-.arrow-button:hover:not(:disabled) {
-	background: #c54704;
-	border-color: #c54704;
-	color: #fff;
+@media (hover: hover) {
+	.arrow-button:hover:not(:disabled) {
+		background: #c54704;
+		border-color: #c54704;
+		color: #fff;
+	}
 }
 
 .arrow-button:focus-visible {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildWeeks, groupWeeks, monthStartScroll, nearestWeekScroll, parseSavedTrack, restoredScroll, scrollBelowCover, weekOutOfSight } from '@/utils/historyWeeks';
+import { buildWeeks, groupWeeks, monthStartScroll, monthSteps, nearestWeekScroll, parseSavedTrack, restoredScroll, scrollBelowCover, weekOutOfSight } from '@/utils/historyWeeks';
 import type { TrackGeometry } from '@/utils/historyWeeks';
 
 const GEOMETRY: TrackGeometry = { start: 16, pitch: 330, width: 318, count: 135 };
@@ -48,6 +48,31 @@ describe('where the History timeline starts', () => {
 
 	it('goes to the newest week when the width changed and the newest week was showing', () => {
 		expect(restoredScroll({ left: 44180, width: 390, anchor: null }, GEOMETRY, 360, 40000)).toBe(40000);
+	});
+});
+
+describe('which way the month can change', () => {
+	const weeks = buildWeeks('2026-10-01', '2026-12-28');
+	const groups = groupWeeks(weeks);
+
+	it('goes both ways from every week of a month in the middle', () => {
+		for (const week of groups[1].weeks) {
+			expect(monthSteps(week.index, weeks, groups)).toEqual({ previous: true, next: true });
+		}
+	});
+
+	it('stops in every week of the first and the last month', () => {
+		for (const week of groups[0].weeks) {
+			expect(monthSteps(week.index, weeks, groups)).toEqual({ previous: false, next: true });
+		}
+
+		for (const week of groups[groups.length - 1].weeks) {
+			expect(monthSteps(week.index, weeks, groups)).toEqual({ previous: true, next: false });
+		}
+	});
+
+	it('goes nowhere without weeks', () => {
+		expect(monthSteps(0, [], [])).toEqual({ previous: false, next: false });
 	});
 });
 

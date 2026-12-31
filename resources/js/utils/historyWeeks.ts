@@ -224,6 +224,15 @@ export function monthStartScroll(direction: 'previous' | 'next', left: number, g
 	return target ?? left;
 }
 
+export function monthSteps(anchor: number, weeks: readonly HistoryWeek[], groups: readonly HistoryWeekGroup[]): { previous: boolean; next: boolean } {
+	const month = weeks[anchor]?.month;
+
+	return {
+		previous: month !== undefined && month !== groups[0]?.month,
+		next: month !== undefined && month !== groups[groups.length - 1]?.month,
+	};
+}
+
 export function weekOutOfSight(viewTop: number, viewBottom: number, weekTop: number, weekBottom: number): boolean {
 	const shown = Math.max(0, Math.min(viewBottom, weekBottom) - Math.max(viewTop, weekTop));
 

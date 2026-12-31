@@ -83,7 +83,7 @@
 
 @media (width < 40rem) {
 	.app-footer {
-		@apply px-(--page-edge);
+		@apply px-(--page-edge) py-1;
 	}
 
 	.app-footer__social {

@@ -435,7 +435,7 @@ function inactiveStatus(entry: DeveloperInactivePlugin): string {
 
 @media (width < 40rem) {
 	.developer-profile {
-		@apply gap-2 px-(--page-edge) py-2;
+		@apply gap-2 px-(--page-edge) pt-2 pb-0;
 	}
 
 	.developer-profile__hero,
