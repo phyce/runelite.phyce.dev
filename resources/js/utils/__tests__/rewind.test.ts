@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardContext, runnerUpValue, spanText, yearStatistics } from '@/utils/rewind';
+import { cardContext, largestRise, runnerUpValue, spanText, yearStatistics } from '@/utils/rewind';
 import type { RewindChanges, RewindDeveloperCard, RewindMetric, RewindNumbers, RewindPluginCard } from '@/utils/rewind';
 
 function comeback(metric: Partial<RewindMetric> = {}): RewindPluginCard {
@@ -81,6 +81,31 @@ function pluginOfTheYear(metric: Partial<RewindMetric> = {}): RewindPluginCard {
 describe('the plugin of the year card', () => {
 	it('has runners-up without a number', () => {
 		expect(pluginOfTheYear().runners_up.map((entry) => runnerUpValue(entry))).toEqual([null, null]);
+	});
+});
+
+describe('the largest rise of a year', () => {
+	it('starts from nothing on the day of release when the chart starts within a week of it', () => {
+		expect(largestRise([['2025-11-26', 240328], ['2025-12-03', 320269], ['2025-12-17', 334222], ['2025-12-24', 324482]], '2025-11-21')).toEqual({
+			from: { date: '2025-11-21', value: 0 },
+			to: { date: '2025-12-17', value: 334222 },
+			days: 26,
+		});
+	});
+
+	it('leaves out the slow weeks before the jump of an older plugin', () => {
+		expect(
+			largestRise([['2024-11-05', 48596], ['2024-11-12', 48276], ['2024-11-19', 51290], ['2024-11-26', 52757], ['2024-12-03', 196628], ['2024-12-10', 214202], ['2024-12-17', 196826]], '2020-12-31'),
+		).toEqual({ from: { date: '2024-11-26', value: 52757 }, to: { date: '2024-12-10', value: 214202 }, days: 14 });
+	});
+
+	it('ends at the first peak when a later and higher one is reached by a smaller rise', () => {
+		expect(largestRise([['2026-01-01', 6450], ['2026-02-26', 64463], ['2026-04-23', 101107], ['2026-05-28', 92371], ['2026-09-17', 153339]], '2025-12-27')?.to).toEqual({ date: '2026-04-23', value: 101107 });
+	});
+
+	it('is missing when the installs never rose or there is no chart', () => {
+		expect(largestRise([['2025-01-01', 900], ['2025-01-08', 900], ['2025-01-15', 850]], null)).toBeNull();
+		expect(largestRise([], '2025-01-01')).toBeNull();
 	});
 });
 

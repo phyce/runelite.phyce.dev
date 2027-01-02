@@ -9,12 +9,13 @@ import { month as rewindMonth, year as rewindYear } from '@/actions/App/Http/Con
 import RewindCard from '@/components/RewindCard.vue';
 import RewindCardFrame from '@/components/RewindCardFrame.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { nearestCard, snapPositions } from '@/utils/cardStrip';
 import { fadeStrength, remInPixels } from '@/utils/edgeFade';
 import { formatNumber } from '@/utils/formatting';
 import { day, monthName, monthPart, NUMBERS_KEY, REMOVALS_KEY, spanText, winnerName, yearStatistics } from '@/utils/rewind';
 import type { RewindCard as RewindCardData, RewindChanges, RewindMonthSummary, RewindNumbers, RewindRemovals, RewindUpdate } from '@/utils/rewind';
 import type { RewindSceneHandle } from '@/utils/rewindOpening';
-import { isPhone, screenBand } from '@/utils/viewport';
+import { isPhone, PHONE_MEDIA_QUERY, screenBand } from '@/utils/viewport';
 
 defineOptions({ layout: AppLayout });
 
@@ -69,6 +70,7 @@ const DEAL_MILLISECONDS = 700;
 const DEAL_STAGGER_MILLISECONDS = 80;
 const MORE_RAMP_REM = 3;
 const COPIED_MILLISECONDS = 2500;
+const SLIDE_REST_MILLISECONDS = 150;
 
 const mode = ref<Mode>('article');
 const current = ref(0);
@@ -82,6 +84,7 @@ const scenePainted = ref(false);
 const revealed = ref<number | null>(null);
 const sceneSlots = shallowRef<HTMLElement[]>([]);
 const reducedMotion = ref(false);
+const phone = ref(false);
 const copied = ref<string | null>(null);
 const copyFailed = ref<string | null>(null);
 
@@ -102,6 +105,11 @@ let moreDeck: HTMLElement | null = null;
 let moreStrength = Number.NaN;
 let frameObserver: ResizeObserver | null = null;
 let motionQuery: MediaQueryList | null = null;
+let phoneQuery: MediaQueryList | null = null;
+let followFrame = 0;
+let slideTimer = 0;
+let sliding = false;
+let stripWidth = 0;
 let synchronisedUrl = '';
 let left = false;
 const timers = new Set<number>();
@@ -115,6 +123,7 @@ const deckKeys = computed((): string[] => props.deck);
 const total = computed(() => deckKeys.value.length);
 const stacked = computed(() => mode.value === 'closed' || mode.value === 'deck');
 const staged = computed(() => sceneUsed.value && stacked.value);
+const strip = computed(() => phone.value && mode.value === 'deck' && !sceneUsed.value);
 const sceneClasses = computed(() => (staged.value ? ['rewind__stage--scene', `rewind__stage--${SCENES[props.year].name}`] : []));
 const sceneCards = computed(() => deckKeys.value.map((key) => ({ key, foil: cardFor(key)?.foil ?? false })));
 const canShare = computed(() => mode.value === 'grid');
@@ -146,7 +155,7 @@ function setSlot(element: Element | ComponentPublicInstance | null, index: numbe
 }
 
 function slotClass(index: number): string | null {
-	if (!stacked.value) {
+	if (!stacked.value || strip.value) {
 		return null;
 	}
 
@@ -192,7 +201,7 @@ function measureMore(): void {
 		moreFrame = 0;
 	}
 
-	const measuring = mode.value === 'deck';
+	const measuring = mode.value === 'deck' && !strip.value;
 	const more = slotElements.map((slot) => {
 		const frame = frameOf(slot);
 
@@ -212,12 +221,24 @@ function scheduleMore(): void {
 	}
 }
 
+function onFramesResize(): void {
+	if (strip.value && deckElement.value?.clientWidth !== stripWidth) {
+		scrollStrip('auto');
+	}
+
+	scheduleMore();
+}
+
 function watchFrames(): void {
 	if (typeof ResizeObserver === 'undefined') {
 		return;
 	}
 
-	frameObserver = new ResizeObserver(scheduleMore);
+	frameObserver = new ResizeObserver(onFramesResize);
+
+	if (deckElement.value) {
+		frameObserver.observe(deckElement.value);
+	}
 
 	slotElements.forEach((slot) => {
 		const frame = frameOf(slot);
@@ -285,6 +306,56 @@ function revealDeck(behavior: ScrollBehavior): void {
 	window.scrollTo({ top: window.scrollY + shift, behavior });
 }
 
+function stripPositions(deck: HTMLElement): number[] {
+	return snapPositions(
+		slotElements.map((slot) => slot.offsetLeft),
+		deck.scrollWidth - deck.clientWidth,
+	);
+}
+
+function scrollStrip(behavior: ScrollBehavior): void {
+	const deck = deckElement.value;
+
+	if (deck) {
+		stripWidth = deck.clientWidth;
+		deck.scrollTo({ left: stripPositions(deck)[current.value], behavior });
+	}
+}
+
+function followStrip(): void {
+	followFrame = 0;
+
+	const deck = deckElement.value;
+
+	if (deck && strip.value && !sliding && deck.clientWidth === stripWidth) {
+		current.value = nearestCard(deck.scrollLeft, stripPositions(deck));
+	}
+}
+
+function stopSliding(): void {
+	window.clearTimeout(slideTimer);
+	sliding = false;
+}
+
+function keepSliding(): void {
+	window.clearTimeout(slideTimer);
+	sliding = true;
+	slideTimer = window.setTimeout(() => {
+		sliding = false;
+		followStrip();
+	}, SLIDE_REST_MILLISECONDS);
+}
+
+function onDeckScroll(): void {
+	if (!strip.value) {
+		measureMore();
+	} else if (sliding) {
+		keepSliding();
+	} else if (!followFrame) {
+		followFrame = requestAnimationFrame(followStrip);
+	}
+}
+
 function currentPath(): string {
 	return `${window.location.pathname}${window.location.search}`;
 }
@@ -321,6 +392,11 @@ function go(index: number): void {
 	}
 
 	current.value = Math.max(0, index);
+
+	if (strip.value) {
+		keepSliding();
+		scrollStrip(scrollBehavior());
+	}
 }
 
 function next(): void {
@@ -409,7 +485,7 @@ function onTurning(): void {
 function onOpened(): void {
 	if (mode.value === 'closed') {
 		deal();
-		revealDeck(scrollBehavior());
+		nextTick(() => revealDeck(scrollBehavior()));
 	} else {
 		receiving.value = false;
 	}
@@ -470,7 +546,7 @@ function releaseDrag(state: Drag): void {
 function onDeckDown(event: PointerEvent): void {
 	suppressDeckClick = false;
 
-	if (mode.value !== 'deck' || drag || !deckElement.value || (event.pointerType === 'mouse' && event.button !== 0)) {
+	if (mode.value !== 'deck' || strip.value || drag || !deckElement.value || (event.pointerType === 'mouse' && event.button !== 0)) {
 		return;
 	}
 
@@ -558,6 +634,8 @@ function onDeckUp(event: PointerEvent): void {
 }
 
 function onDeckCancel(event: PointerEvent): void {
+	stopSliding();
+
 	if (drag && event.pointerId === drag.id) {
 		const state = drag;
 
@@ -630,6 +708,10 @@ function onMotionChange(event: MediaQueryListEvent): void {
 	}
 }
 
+function onPhoneChange(event: MediaQueryListEvent): void {
+	phone.value = event.matches;
+}
+
 function shareUrl(key: string): string {
 	return `${window.location.origin}${rewindYear.url(props.year, { query: { card: key } })}`;
 }
@@ -688,12 +770,34 @@ watch([mode, current, receiving, revealed], (_, [previousMode]) => {
 	}
 });
 
+watch(
+	strip,
+	(shown) => {
+		stopSliding();
+
+		if (shown) {
+			if (drag) {
+				releaseDrag(drag);
+				drag = null;
+			}
+
+			scrollStrip('auto');
+		}
+
+		scheduleMore();
+	},
+	{ flush: 'post' },
+);
+
 onMounted(() => {
 	moreRamp = remInPixels(MORE_RAMP_REM);
 	synchronisedUrl = currentPath();
 	motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 	reducedMotion.value = motionQuery.matches;
 	motionQuery.addEventListener('change', onMotionChange);
+	phoneQuery = window.matchMedia(PHONE_MEDIA_QUERY);
+	phone.value = phoneQuery.matches;
+	phoneQuery.addEventListener('change', onPhoneChange);
 	window.addEventListener('keydown', onKeydown);
 	watchFrames();
 
@@ -738,8 +842,10 @@ onBeforeUnmount(() => {
 	left = true;
 	window.removeEventListener('keydown', onKeydown);
 	motionQuery?.removeEventListener('change', onMotionChange);
+	phoneQuery?.removeEventListener('change', onPhoneChange);
+	stopSliding();
 
-	for (const frame of [dragFrame, moreFrame]) {
+	for (const frame of [dragFrame, moreFrame, followFrame]) {
 		if (frame) {
 			cancelAnimationFrame(frame);
 		}
@@ -769,7 +875,7 @@ onBeforeUnmount(() => {
 				<button type="button" class="rewind__pill" @click="flipAgain">Flip through them again</button>
 			</div>
 
-			<div ref="stageElement" class="rewind__stage" :class="[{ 'rewind__stage--stack': stacked }, sceneClasses]">
+			<div ref="stageElement" class="rewind__stage" :class="[{ 'rewind__stage--stack': stacked && !strip, 'rewind__stage--strip': strip }, sceneClasses]">
 				<component
 					:is="sceneComponent"
 					v-if="staged && sceneComponent"
@@ -805,7 +911,8 @@ onBeforeUnmount(() => {
 					@pointerup="onDeckUp"
 					@pointercancel="onDeckCancel"
 					@dragstart="onDeckDragStart"
-					@scroll.capture.passive="measureMore"
+					@wheel.passive="stopSliding"
+					@scroll.capture.passive="onDeckScroll"
 					@click.capture="onDeckClickCapture"
 					@click="onDeckClick"
 				>
@@ -1122,6 +1229,42 @@ onBeforeUnmount(() => {
 	opacity: var(--rewind-more, 1);
 }
 
+.rewind__stage--strip .rewind__deck {
+	@apply flex gap-2 overflow-x-auto overflow-y-hidden;
+	margin-inline: calc(-1 * var(--page-edge));
+	padding-inline: var(--page-edge);
+	scroll-padding-inline: var(--page-edge);
+	scroll-snap-type: x mandatory;
+	overscroll-behavior-x: contain;
+	scrollbar-width: none;
+}
+
+.rewind__stage--strip .rewind__deck::-webkit-scrollbar {
+	display: none;
+}
+
+.rewind__stage--strip .rewind__slot {
+	flex: none;
+	width: calc(100% - 1.25rem);
+	scroll-snap-align: start;
+}
+
+.rewind__stage--strip .rewind__slot:last-child {
+	scroll-snap-align: end;
+}
+
+.rewind__stage--strip .rewind__slot :deep(.rewind-card__chart) {
+	flex: 1 1 auto;
+}
+
+.rewind__stage--strip .rewind__slot :deep(.rewind-card__sparkline) {
+	flex: 1 1 2.75rem;
+}
+
+.rewind__stage--strip .rewind__statistics {
+	@apply flex-1 content-between;
+}
+
 .rewind__deck--hidden .rewind__slot {
 	opacity: 0;
 }
@@ -1149,6 +1292,17 @@ onBeforeUnmount(() => {
 @keyframes rewind-fade {
 	from {
 		opacity: 0;
+	}
+}
+
+.rewind__stage--strip .rewind__deck--dealing .rewind__slot {
+	animation-name: rewind-rise;
+}
+
+@keyframes rewind-rise {
+	from {
+		opacity: 0;
+		transform: translate3d(0, 55%, 0);
 	}
 }
 

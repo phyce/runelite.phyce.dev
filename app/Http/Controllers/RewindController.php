@@ -74,7 +74,7 @@ class RewindController extends Controller
 			$image = route('og.rewind.card', ['year' => $year, 'card' => $marked['key']]);
 			$winner = $this->presenter->winnerName($marked);
 			$shareTitle = "{$marked['title']}: {$winner} | RuneLite Plugin Hub Rewind {$year}";
-			$shareDescription = "{$marked['title']} in the RuneLite Plugin Hub Rewind {$year}: {$winner}, {$this->presenter->keyNumber($marked)} ".mb_strtolower($marked['metric']['label']).'.';
+			$shareDescription = "{$marked['title']} in the RuneLite Plugin Hub Rewind {$year}: {$winner}, {$this->presenter->keyNumber($marked)} {$this->presenter->keyPhrase($marked)}.";
 
 			SEOTools::opengraph()->setUrl(route('rewind.year', ['year' => $year, 'card' => $marked['key']]));
 			SEOTools::opengraph()->addProperty('title', $shareTitle);

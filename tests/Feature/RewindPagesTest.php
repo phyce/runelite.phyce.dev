@@ -10,6 +10,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as ApiRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
@@ -518,6 +519,21 @@ test('developers are plain text when the developer list is down', function (): v
 	expect(collect($cards)->where('kind', 'developer')->pluck('winner.profile')->unique()->values()->all())->toBe([false]);
 });
 
+test('the cards ranked on the last day share one label, whatever the file calls it', function (): void {
+	fakeRewindApi(['rewind/2025' => rewindYearFile(2025, ['cards' => [
+		...rewindCards(),
+		rewindPluginCard('instant-classic', 'Instant classic', 'fast-plugin', 'Fast Plugin', ['label' => 'Another label', 'value' => 5000]),
+	]])]);
+
+	$labels = collect($this->get('/rewind/2025')->assertSuccessful()->inertiaProps('cards'))->pluck('metric.label', 'key');
+	$yearEnd = $labels->only(['most-popular-release', 'instant-classic', 'most-popular-developer', 'rising-star']);
+
+	expect($yearEnd)->toHaveCount(4)
+		->and($yearEnd->unique())->toHaveCount(1)
+		->and($yearEnd->first())->not->toBe('Another label')
+		->and($labels->except($yearEnd->keys()->all()))->not->toContain($yearEnd->first());
+});
+
 test('a year with nine cards shows all nine', function (): void {
 	fakeRewindApi(['rewind/2025' => rewindYearFile(2025, ['cards' => [
 		...rewindCards(),
@@ -986,7 +1002,7 @@ test('the comeback card passes its three months and its share through and drops 
 		'recovery' => ['date' => '2025-12-20', 'value' => 7330],
 	])])]);
 
-	expect(rewindComeback($this->get('/rewind/2025'))['metric'])->toBe(rewindComebackMonths());
+	expect(Arr::except(rewindComeback($this->get('/rewind/2025'))['metric'], 'label'))->toBe(Arr::except(rewindComebackMonths(), 'label'));
 });
 
 test('a malformed comeback month is dropped and the rest of the card kept', function (string $field, mixed $month): void {

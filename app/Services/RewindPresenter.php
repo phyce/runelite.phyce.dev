@@ -56,6 +56,18 @@ class RewindPresenter
 
 	private const GAINED_LABEL = 'Installs gained';
 
+	private const YEAR_END_LABEL = 'Install count at end of year';
+
+	private const YEAR_END_PHRASE = 'installs at end of year';
+
+	private const CARD_LABELS = [
+		'most-popular-release' => self::YEAR_END_LABEL,
+		'instant-classic' => self::YEAR_END_LABEL,
+		'most-popular-developer' => self::YEAR_END_LABEL,
+		'rising-star' => self::YEAR_END_LABEL,
+		self::SHARE_CARD => 'Installs regained',
+	];
+
 	private const NOTABLE_BY_PEAK = 5;
 
 	private const UPDATE_FIELDS = ['slug', 'label', 'kind', 'date', 'title', 'url'];
@@ -221,6 +233,13 @@ class RewindPresenter
 		$value = $card['metric']['value'];
 
 		return is_int($value) ? number_format($value) : number_format($value, 1);
+	}
+
+	public function keyPhrase(array $card): string
+	{
+		$label = $card['metric']['label'];
+
+		return $label === self::YEAR_END_LABEL ? self::YEAR_END_PHRASE : mb_strtolower($label);
 	}
 
 	public function notableRemovals(mixed $removals): array
@@ -427,6 +446,8 @@ class RewindPresenter
 			$metric = $this->developerMetric($metric);
 		} elseif ($key === self::PLUGIN_CARD && $metric !== null) {
 			$metric = $this->pluginMetric($metric, $card['metric']);
+		} elseif (is_string($key) && isset(self::CARD_LABELS[$key]) && $metric !== null) {
+			$metric = [...$metric, 'label' => self::CARD_LABELS[$key]];
 		}
 
 		if (! is_string($key) || preg_match(self::KEY_PATTERN, $key) !== 1 || $title === null || ! in_array($kind, ['plugin', 'developer'], true) || $metric === null) {

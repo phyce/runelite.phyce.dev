@@ -6,11 +6,13 @@ export const NUMBERS_KEY = 'year-in-numbers';
 export const REMOVALS_KEY = 'notable-removals';
 
 const SERIES_STEP_DAYS = 7;
+const SLOW_START_SHARE = 0.05;
+const LONGEST_IN_WEEKS_DAYS = 60;
+const AVERAGE_MONTH_DAYS = 365.25 / 12;
 const DAY_MILLISECONDS = 86_400_000;
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MINUS = '\u2212';
 const FIXED_LINES: Record<string, string> = {
-	'instant-classic': 'This plugin quickly gained its userbase.',
 	'biggest-comeback': 'Dropped in install count and came back with a boom.',
 	'plugin-of-the-year': 'Most Valuable Plugin',
 	'developer-of-the-year': 'Most Valuable Player',
@@ -19,6 +21,12 @@ const FIXED_LINES: Record<string, string> = {
 export interface RewindPoint {
 	date: string;
 	value: number;
+}
+
+export interface RewindRise {
+	from: RewindPoint;
+	to: RewindPoint;
+	days: number;
 }
 
 export interface RewindPlugin {
@@ -187,11 +195,73 @@ export function runnerUpValue(entry: { value?: number; share?: number }): string
 }
 
 export function keyNumber(card: RewindCard): string {
-	return formatNumber(card.metric.value);
+	return card.metric.share === undefined ? formatNumber(card.metric.value) : `${formatNumber(card.metric.value)} · ${shareText(card.metric.share)}`;
 }
 
 export function winnerName(card: RewindCard): string {
 	return card.kind === 'developer' ? card.winner.name : card.winner.display;
+}
+
+function daysBetween(from: string, to: string): number | null {
+	const start = parseDayMilliseconds(from);
+	const end = parseDayMilliseconds(to);
+
+	return start === null || end === null ? null : Math.round((end - start) / DAY_MILLISECONDS);
+}
+
+export function largestRise(series: readonly [string, number][], releasedOn: string | null): RewindRise | null {
+	const points = series.map(([date, value]): RewindPoint => ({ date, value }));
+	const daysAfterRelease = releasedOn !== null && points.length > 0 ? daysBetween(releasedOn, points[0].date) : null;
+
+	if (releasedOn !== null && daysAfterRelease !== null && daysAfterRelease > 0 && daysAfterRelease <= SERIES_STEP_DAYS) {
+		points.unshift({ date: releasedOn, value: 0 });
+	}
+
+	let runStart = 0;
+	let riseStart = 0;
+	let riseEnd = 0;
+	let gain = 0;
+
+	points.forEach((point, index) => {
+		if (index > 0 && point.value < points[index - 1].value) {
+			runStart = index;
+		}
+
+		if (point.value - points[runStart].value > gain) {
+			gain = point.value - points[runStart].value;
+			riseStart = runStart;
+			riseEnd = index;
+		}
+	});
+
+	if (gain === 0) {
+		return null;
+	}
+
+	const slowStart = points[riseStart].value + gain * SLOW_START_SHARE;
+
+	while (points[riseStart + 1].value <= slowStart) {
+		riseStart += 1;
+	}
+
+	const from = points[riseStart];
+	const to = points[riseEnd];
+	const days = daysBetween(from.date, to.date);
+
+	return days === null ? null : { from, to, days };
+}
+
+function durationText(days: number): string {
+	const inWeeks = days <= LONGEST_IN_WEEKS_DAYS;
+	const count = Math.max(1, Math.round(days / (inWeeks ? SERIES_STEP_DAYS : AVERAGE_MONTH_DAYS)));
+
+	return `${count} ${pluralise(count, inWeeks ? 'week' : 'month')}`;
+}
+
+function riseText(card: RewindCard): string | null {
+	const rise = largestRise(card.series, card.kind === 'plugin' ? card.winner.released_on : null);
+
+	return rise === null ? null : `${formatNumber(rise.from.value)} to ${formatNumber(rise.to.value)} installs in ${durationText(rise.days)}`;
 }
 
 export function cardContext(card: RewindCard): string | null {
@@ -200,6 +270,8 @@ export function cardContext(card: RewindCard): string | null {
 	switch (card.key) {
 		case 'most-popular-release':
 			return metric.released_on ? `Released ${day(metric.released_on)}` : null;
+		case 'fastest-growth':
+			return riseText(card);
 		case 'most-updated':
 			return metric.installs !== undefined ? `${formatNumber(metric.installs)} installs` : null;
 		case 'rising-star':
@@ -306,7 +378,7 @@ export function yearStatistics(numbers: RewindNumbers, changes: RewindChanges = 
 	}
 
 	if (numbers.players_peak) {
-		statistics.push({ key: 'players-peak', label: 'Most Old School players online', value: formatNumber(numbers.players_peak.value), note: day(numbers.players_peak.date), change: statisticChange(changes.players_peak) });
+		statistics.push({ key: 'players-peak', label: 'Peak OSRS player count', value: formatNumber(numbers.players_peak.value), note: day(numbers.players_peak.date), change: statisticChange(changes.players_peak) });
 	}
 
 	if (numbers.players_avg_end) {

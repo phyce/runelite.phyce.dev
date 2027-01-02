@@ -165,7 +165,7 @@ class RewindPreviewImage
 	private function numberTexts(array $card, int $top): array
 	{
 		$number = $this->presenter->keyNumber($card);
-		$label = mb_strtolower($card['metric']['label']);
+		$label = $this->presenter->keyPhrase($card);
 		$numberFont = $this->drawing->boldFont($number);
 		$labelFont = $this->drawing->mediumFont($label);
 		$labelLeft = $this->textFitter->textWidth($number, self::NUMBER_SIZE, $numberFont) + self::LABEL_GAP;
